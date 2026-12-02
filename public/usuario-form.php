@@ -45,7 +45,7 @@ $title = $existing ? 'Editar usuário' : 'Novo usuário';
 $fieldError = static fn (string $f): string => isset($errors[$f]) ? '<div class="invalid-feedback d-block">' . e($errors[$f]) . '</div>' : '';
 $invalid = static fn (string $f): string => isset($errors[$f]) ? ' is-invalid' : '';
 
-render_header($title, 'mais', $user);
+render_header($title, 'usuarios', $user);
 ?>
 <div class="d-flex align-items-center gap-2 mb-3">
     <a href="/usuarios.php" class="btn-back" aria-label="Voltar"><i class="bi bi-chevron-left"></i></a>
@@ -126,4 +126,4 @@ render_header($title, 'mais', $user);
     </form>
 <?php endif; ?>
 <?php
-render_footer('mais', false);
+render_footer('usuarios', false);

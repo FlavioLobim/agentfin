@@ -6,7 +6,7 @@ require __DIR__ . '/../src/bootstrap.php';
 $user = require_admin();
 $users = list_users();
 
-render_header('Usuários', 'mais', $user);
+render_header('Usuários', 'usuarios', $user);
 ?>
 <div class="d-flex justify-content-between align-items-center mb-1">
     <div class="d-flex align-items-center gap-2">
@@ -36,4 +36,4 @@ render_header('Usuários', 'mais', $user);
     <?php endforeach; ?>
 </ul>
 <?php
-render_footer('mais', false);
+render_footer('usuarios', false);

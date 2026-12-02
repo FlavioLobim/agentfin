@@ -163,3 +163,41 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 // Ao mexer num campo destacado pela IA, o destaque some.
 document.getElementById('transaction-form')?.addEventListener('input', (e) => e.target.classList.remove('ai-filled'));
 document.getElementById('transaction-form')?.addEventListener('change', (e) => e.target.classList?.remove('ai-filled'));
+
+// App instalável (PWA): registra o service worker
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}
+
+// Cartão "Instalar o AgentFin" (página Mais)
+(() => {
+    const card = document.getElementById('install-card');
+    if (!card) return;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if (standalone) return; // já está instalado
+    const btn = document.getElementById('install-btn');
+    const text = document.getElementById('install-text');
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (isIOS) {
+        text.innerHTML = 'No Safari, toque em <i class="bi bi-box-arrow-up"></i> <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.';
+        card.hidden = false;
+        return;
+    }
+    let deferred = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferred = e;
+        card.hidden = false;
+        btn.hidden = false;
+    });
+    btn.addEventListener('click', async () => {
+        if (!deferred) return;
+        deferred.prompt();
+        await deferred.userChoice;
+        deferred = null;
+        card.hidden = true;
+    });
+    window.addEventListener('appinstalled', () => { card.hidden = true; });
+})();

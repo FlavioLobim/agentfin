@@ -22,7 +22,8 @@ $byWeek    = expenses_by_week($month, $userId);
 $history   = income_vs_expense($month, $userId, 6);
 $biggest   = biggest_expense($month, $userId);
 $bills     = $isCurrent ? upcoming_bills(5) : [];
-$recent    = list_transactions(['month' => $month, 'user_id' => $userId], 6);
+$recent    = list_transactions(['month' => $month, 'user_id' => $userId], 8);
+$daily     = daily_balance($month, $userId);
 $today     = date('Y-m-d');
 
 $url = static function (array $changes) use ($month, $userId): string {
@@ -41,6 +42,14 @@ $chartData = [
         'labels' => array_map(static fn ($w) => $w['label'], $byWeek),
         'values' => array_map(static fn ($w) => round($w['total'] / 100, 2), $byWeek),
     ],
+    'daily' => [
+        'labels'   => $daily['labels'],
+        'pago'     => array_map(static fn ($v) => $v === null ? null : round($v / 100, 2), $daily['pago']),
+        'previsto' => array_map(static fn ($v) => round($v / 100, 2), $daily['previsto']),
+        'showPago' => $month <= $currentMonth,
+        // num mês já fechado, "com previstos" é igual ao "já pago": mostra uma linha só
+        'showPrevisto' => $month >= $currentMonth || $daily['pago'] !== $daily['previsto'],
+    ],
     'history' => [
         'labels'   => array_column($history, 'label'),
         'receitas' => array_map(static fn ($h) => round($h['receitas'] / 100, 2), $history),
@@ -48,9 +57,10 @@ $chartData = [
     ],
 ];
 
-render_header('Início', 'inicio', $user);
+render_header('Início', 'inicio', $user, true);
 ?>
-<section class="mb-3">
+<div class="dash-head">
+<section class="mb-3 dash-title">
     <p class="text-soft mb-1">Olá, <?= e($user['name']) ?> 👋</p>
     <div class="month-nav">
         <a href="<?= e($url(['month' => shift_month($month, -1)])) ?>" aria-label="Mês anterior"><i class="bi bi-chevron-left"></i></a>
@@ -69,8 +79,12 @@ render_header('Início', 'inicio', $user);
         <a class="chip" href="<?= e($url(['month' => $currentMonth])) ?>">Voltar para hoje</a>
     <?php endif; ?>
 </div>
+</div>
 
-<section class="glass-card hero-card mb-3">
+<div class="dash-grid">
+<div class="dash-kpis">
+
+<section class="glass-card hero-card mb-3 area-hero">
     <span class="text-soft small"><?= $isCurrent ? 'Saldo do mês até agora' : 'Saldo pago no mês' ?></span>
     <div class="hero-value <?= $saldo < 0 ? 'text-expense' : '' ?>"><?= e(money($saldo)) ?></div>
     <span class="text-soft small">
@@ -79,7 +93,7 @@ render_header('Início', 'inicio', $user);
     </span>
 </section>
 
-<section class="stat-grid mb-3">
+<section class="stat-grid mb-3 area-stats">
     <div class="glass-card stat">
         <i class="bi bi-arrow-down-left stat-icon text-income"></i>
         <span class="text-soft small">Receitas</span>
@@ -117,8 +131,26 @@ render_header('Início', 'inicio', $user);
     </div>
 </section>
 
+</div>
+
+<section class="glass-card chart-card mb-3 area-daily">
+    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+        <div>
+            <h2 class="h6 mb-1">Saldo ao longo do mês</h2>
+            <p class="text-soft xsmall mb-2">Receitas menos despesas, somando dia a dia</p>
+        </div>
+        <div class="chart-legend">
+            <?php if ($chartData['daily']['showPago']): ?><span><i class="swatch swatch-line"></i>Já pago</span><?php endif; ?>
+            <?php if ($chartData['daily']['showPrevisto']): ?><span><i class="swatch swatch-dashed"></i>Com previstos</span><?php endif; ?>
+        </div>
+    </div>
+    <div class="chart-box chart-daily">
+        <canvas id="chart-daily" role="img" aria-label="Saldo acumulado ao longo do mês"></canvas>
+    </div>
+</section>
+
 <?php if ($bills): ?>
-<section class="mb-4">
+<section class="mb-4 area-bills">
     <h2 class="h6 mb-2">Próximas contas</h2>
     <ul class="glass-card tx-list">
         <?php foreach ($bills as $b):
@@ -147,7 +179,7 @@ render_header('Início', 'inicio', $user);
 <?php endif; ?>
 
 <?php if ($byCat): ?>
-<section class="glass-card chart-card mb-3">
+<section class="glass-card chart-card mb-3 area-cat">
     <h2 class="h6 mb-1">Gastos por categoria</h2>
     <p class="text-soft xsmall mb-2">Inclui contas previstas do mês</p>
     <div class="chart-box" style="height: <?= max(140, count($byCat) * 34 + 30) ?>px">
@@ -163,10 +195,10 @@ render_header('Início', 'inicio', $user);
     </details>
 </section>
 
-<section class="glass-card chart-card mb-3">
+<section class="glass-card chart-card mb-3 area-weeks">
     <h2 class="h6 mb-1">Gastos por semana</h2>
     <p class="text-soft xsmall mb-2">Dias do mês</p>
-    <div class="chart-box" style="height: 190px">
+    <div class="chart-box chart-weeks">
         <canvas id="chart-weeks" role="img" aria-label="Gastos por semana do mês"></canvas>
     </div>
     <details class="chart-table">
@@ -181,14 +213,14 @@ render_header('Início', 'inicio', $user);
 <?php endif; ?>
 
 <?php if (array_sum(array_column($history, 'receitas')) + array_sum(array_column($history, 'despesas')) > 0): ?>
-<section class="glass-card chart-card mb-4">
+<section class="glass-card chart-card mb-4 area-history">
     <h2 class="h6 mb-1">Receitas × despesas</h2>
     <p class="text-soft xsmall mb-2">Últimos 6 meses</p>
     <div class="chart-legend mb-2">
         <span><i class="swatch swatch-income"></i>Receitas</span>
         <span><i class="swatch swatch-expense"></i>Despesas</span>
     </div>
-    <div class="chart-box" style="height: 210px">
+    <div class="chart-box chart-history">
         <canvas id="chart-history" role="img" aria-label="Receitas e despesas nos últimos 6 meses"></canvas>
     </div>
     <details class="chart-table">
@@ -203,7 +235,7 @@ render_header('Início', 'inicio', $user);
 </section>
 <?php endif; ?>
 
-<section class="mb-3">
+<section class="mb-3 area-recent">
     <div class="d-flex justify-content-between align-items-baseline mb-2">
         <h2 class="h6 mb-0">Últimos lançamentos</h2>
         <a href="/transactions.php?<?= e(http_build_query(array_filter(['month' => $month, 'user_id' => $userId]))) ?>" class="small link-accent">Ver todos</a>
@@ -221,6 +253,8 @@ render_header('Início', 'inicio', $user);
         </ul>
     <?php endif; ?>
 </section>
+
+</div>
 
 <script type="application/json" id="chart-data"><?= json_encode($chartData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php

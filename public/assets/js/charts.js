@@ -95,6 +95,62 @@
         });
     }
 
+    // 0) Saldo ao longo do mês — linha (já pago) + linha tracejada (com previstos)
+    const daily = document.getElementById('chart-daily');
+    if (daily) {
+        const ctx = daily.getContext('2d');
+        const fill = (chart) => {
+            const { ctx: c, chartArea } = chart;
+            if (!chartArea) return 'transparent';
+            const g = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+            g.addColorStop(0, 'rgba(51, 140, 237, 0.32)');
+            g.addColorStop(1, 'rgba(51, 140, 237, 0)');
+            return g;
+        };
+        const datasets = [];
+        if (data.daily.showPago) {
+            datasets.push({
+                label: 'Já pago', data: data.daily.pago, borderColor: color.bar, borderWidth: 2,
+                backgroundColor: (c) => fill(c.chart), fill: 'origin', tension: 0.3,
+                pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: color.surface,
+                pointHoverBackgroundColor: color.bar, spanGaps: false,
+            });
+        }
+        if (data.daily.showPrevisto) datasets.push({
+            label: 'Com previstos', data: data.daily.previsto, borderColor: '#d28e05', borderWidth: 2,
+            borderDash: [6, 5], fill: false, tension: 0.3, pointRadius: 0, pointHoverRadius: 5,
+            pointHoverBorderWidth: 2, pointHoverBorderColor: color.surface, pointHoverBackgroundColor: '#d28e05',
+        });
+        new Chart(ctx, {
+            type: 'line',
+            data: { labels: data.daily.labels, datasets },
+            options: {
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { ...labelAxis, ticks: { ...labelAxis.ticks, maxTicksLimit: 8, autoSkip: true } },
+                    y: { ...valueAxis, beginAtZero: false, grace: '5%' },
+                },
+                plugins: {
+                    tooltip: {
+                        filter: (item) => item.parsed.y !== null,
+                        callbacks: { label: (c) => ' ' + c.dataset.label + ': ' + brl(c.parsed.y) },
+                    },
+                },
+            },
+            plugins: [{
+                // linha vertical no ponto em foco
+                id: 'crosshair',
+                afterDraw(chart) {
+                    const a = chart.tooltip && chart.tooltip.getActiveElements();
+                    if (!a || !a.length) return;
+                    const x = a[0].element.x, { top, bottom } = chart.chartArea, c = chart.ctx;
+                    c.save(); c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1;
+                    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.restore();
+                },
+            }],
+        });
+    }
+
     // 3) Receitas × despesas — barras agrupadas por mês (um eixo só)
     const hist = document.getElementById('chart-history');
     if (hist) {

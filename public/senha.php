@@ -24,7 +24,7 @@ if (is_post()) {
 $fieldError = static fn (string $f): string => isset($errors[$f]) ? '<div class="invalid-feedback d-block">' . e($errors[$f]) . '</div>' : '';
 $invalid = static fn (string $f): string => isset($errors[$f]) ? ' is-invalid' : '';
 
-render_header('Trocar senha', 'mais', $user);
+render_header('Trocar senha', 'senha', $user);
 ?>
 <div class="d-flex align-items-center gap-2 mb-3">
     <a href="/mais.php" class="btn-back" aria-label="Voltar"><i class="bi bi-chevron-left"></i></a>
@@ -56,4 +56,4 @@ render_header('Trocar senha', 'mais', $user);
     <button type="submit" class="btn btn-pill btn-primary w-100">Salvar nova senha</button>
 </form>
 <?php
-render_footer('mais', false);
+render_footer('senha', false);

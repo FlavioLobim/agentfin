@@ -131,3 +131,40 @@ function biggest_expense(string $month, int $userId): ?array
     $stmt->execute($params);
     return $stmt->fetch() ?: null;
 }
+
+/**
+ * Saldo acumulado dia a dia no mês.
+ * 'pago' = só o que já foi pago/recebido (no mês atual, até hoje);
+ * 'previsto' = contando também os previstos (até o fim do mês).
+ * @return array{labels: string[], pago: array<int, ?int>, previsto: int[]}
+ */
+function daily_balance(string $month, int $userId): array
+{
+    [$where, $params] = dashboard_where($month, $userId);
+    $stmt = db()->prepare(
+        "SELECT CAST(substr(t.date, 9, 2) AS INTEGER) AS d,
+                SUM(CASE WHEN status = 'pago' THEN (CASE WHEN type = 'receita' THEN amount_cents ELSE -amount_cents END) ELSE 0 END) AS pago,
+                SUM(CASE WHEN type = 'receita' THEN amount_cents ELSE -amount_cents END) AS total
+           FROM transactions t
+          WHERE {$where}
+          GROUP BY d"
+    );
+    $stmt->execute($params);
+    $byDay = [];
+    foreach ($stmt as $r) {
+        $byDay[(int) $r['d']] = [(int) $r['pago'], (int) $r['total']];
+    }
+
+    $days = (int) (new DateTimeImmutable($month . '-01'))->format('t');
+    $lastPaidDay = $month === date('Y-m') ? (int) date('j') : ($month < date('Y-m') ? $days : 0);
+    $out = ['labels' => [], 'pago' => [], 'previsto' => []];
+    $accPago = $accTotal = 0;
+    for ($d = 1; $d <= $days; $d++) {
+        $accPago += $byDay[$d][0] ?? 0;
+        $accTotal += $byDay[$d][1] ?? 0;
+        $out['labels'][] = sprintf('%02d/%s', $d, substr($month, 5, 2));
+        $out['pago'][] = $d <= $lastPaidDay ? $accPago : null;
+        $out['previsto'][] = $accTotal;
+    }
+    return $out;
+}

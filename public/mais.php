@@ -37,6 +37,17 @@ render_header('Mais', 'mais', $user);
     <?php endif; ?>
 </nav>
 
+<section class="glass-card mb-3 install-card" id="install-card" hidden>
+    <div class="d-flex align-items-center gap-3">
+        <img src="/assets/icons/icon-192.png" alt="" width="48" height="48" class="rounded-3">
+        <div class="flex-grow-1">
+            <strong>Instalar o AgentFin</strong>
+            <div class="text-soft small" id="install-text">Abre direto da tela inicial, como um aplicativo.</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-pill btn-primary" id="install-btn" hidden>Instalar</button>
+    </div>
+</section>
+
 <form method="post" action="/logout.php">
     <?= csrf_field() ?>
     <button type="submit" class="btn btn-pill btn-glass w-100">

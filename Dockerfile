@@ -3,7 +3,7 @@
 FROM php:8.4-apache
 
 # pdo_sqlite, mbstring, curl e fileinfo já vêm na imagem oficial.
-RUN a2enmod remoteip \
+RUN a2enmod remoteip headers \
  && sed -ri 's!/var/www/html!/var/www/app/public!g' /etc/apache2/sites-available/000-default.conf /etc/apache2/apache2.conf \
  && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 

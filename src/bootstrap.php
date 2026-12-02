@@ -10,6 +10,7 @@ require __DIR__ . '/transactions.php';
 require __DIR__ . '/openai.php';
 require __DIR__ . '/receipts.php';
 require __DIR__ . '/recurring.php';
+require __DIR__ . '/dashboard.php';
 require __DIR__ . '/views/layout.php';
 
 if (PHP_SAPI !== 'cli') {

@@ -61,7 +61,8 @@ function render_header(string $title, string $active, array $user): void
 }
 
 /** Fecha a página autenticada: botão "+" e navegação inferior. */
-function render_footer(string $active, bool $showFab = true): void
+/** @param string[] $scripts scripts extras desta página (caminhos em /assets) */
+function render_footer(string $active, bool $showFab = true, array $scripts = []): void
 {
     ?>
 </main>
@@ -85,6 +86,9 @@ function render_footer(string $active, bool $showFab = true): void
 
 <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script src="/assets/js/app.js"></script>
+<?php foreach ($scripts as $src): ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach; ?>
 </body>
 </html>
 <?php

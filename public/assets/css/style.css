@@ -524,3 +524,21 @@ input[type="date"].glass-input { color-scheme: dark; }
 .due.is-today { color: #ffc861; }
 .due.is-late { color: var(--expense); }
 input[type="month"].glass-input { color-scheme: dark; }
+
+/* ---------- Fase 5: dashboard ---------- */
+.xsmall { font-size: .75rem; }
+.stat { min-width: 0; }
+.chart-card:hover { transform: none; }
+.chart-box { position: relative; width: 100%; }
+
+.chart-legend { display: flex; gap: 1rem; font-size: .8rem; color: var(--text-soft); }
+.chart-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.swatch-income  { background: #00a888; }
+.swatch-expense { background: #e76624; }
+
+.chart-table { margin-top: .6rem; font-size: .85rem; }
+.chart-table summary { color: var(--accent-2); cursor: pointer; font-size: .8rem; }
+.chart-table .table { --bs-table-bg: transparent; margin-top: .4rem; }
+.chart-table td, .chart-table th { border-color: rgba(255, 255, 255, 0.06); font-variant-numeric: tabular-nums; }
+.stat > .small:first-of-type { padding-right: 1.6rem; }

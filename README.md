@@ -14,7 +14,7 @@ O plano completo está em [docs/plano.md](docs/plano.md).
 - [x] Fase 1 — Base (login, banco, layout)
 - [x] Fase 2 — Lançamentos
 - [x] Fase 3 — Recibos com OpenAI
-- [ ] Fase 4 — Lançamentos fixos
+- [x] Fase 4 — Lançamentos fixos
 - [ ] Fase 5 — Dashboard
 - [ ] Fase 6 — Publicação na VPS
 

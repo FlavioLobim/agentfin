@@ -274,6 +274,7 @@ function render_transaction_item(array $t, bool $withActions = true): void
                 <span class="tx-title"><?= e($title) ?></span>
                 <span class="tx-meta">
                     <?php if (!empty($t['receipt_image'])): ?><i class="bi bi-receipt" title="Com recibo"></i> <?php endif; ?>
+                    <?php if (!empty($t['recurring_id'])): ?><i class="bi bi-arrow-repeat" title="Fixo"></i> <?php endif; ?>
                     <?= e($t['category_name']) ?> · <?= e(substr(format_date_br($t['date']), 0, 5)) ?> · <?= e($t['user_name']) ?>
                 </span>
             </span>

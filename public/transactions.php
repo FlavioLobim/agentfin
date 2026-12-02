@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 $user = require_login();
+ensure_current_month_recurring();
 
 $month = (string) ($_GET['month'] ?? date('Y-m'));
 if (!is_valid_month($month)) {

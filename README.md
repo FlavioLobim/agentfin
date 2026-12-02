@@ -3,7 +3,7 @@
 App de finanças da casa: despesas e receitas, lançamentos fixos mensais, leitura de recibos com IA e, depois, uma "secretária" no WhatsApp.
 
 - **Stack:** PHP 8 + SQLite (PDO) + Bootstrap 5.3 + Chart.js
-- **Hospedagem:** VPS Hostinger (Nginx + PHP-FPM + HTTPS)
+- **Hospedagem:** VPS Hostinger, num container atrás do Traefik (HTTPS automático) — ver [deploy/README.md](deploy/README.md)
 - **IA:** OpenAI API
 - **WhatsApp (pós-MVP):** Evolution API
 
@@ -16,7 +16,7 @@ O plano completo está em [docs/plano.md](docs/plano.md).
 - [x] Fase 3 — Recibos com OpenAI
 - [x] Fase 4 — Lançamentos fixos
 - [x] Fase 5 — Dashboard
-- [ ] Fase 6 — Publicação na VPS
+- [x] Fase 6 — Publicação na VPS
 
 ## Rodando no computador
 
@@ -40,7 +40,8 @@ Abra http://localhost:8000.
 public/      raiz do servidor web (só isso fica exposto); Bootstrap e ícones ficam em public/assets/vendor
 src/         configuração, banco, login, CSRF, layout
 database/    migrações SQL, migrate.php e seed.php
-scripts/     utilitários de linha de comando
+scripts/     utilitários de linha de comando (senha, backup, limpeza)
+deploy/      publicação na VPS (Docker + Traefik, crons)
 storage/     banco SQLite e recibos (fora do Git)
 docs/        plano do projeto
 ```

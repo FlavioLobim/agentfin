@@ -27,7 +27,7 @@ Objetivo de longo prazo: funcionar como uma **secretária financeira pessoal**, 
 | Frontend | HTML + Bootstrap 5.3 (modo escuro) + JavaScript puro |
 | Backend | PHP 8.x |
 | Banco de dados | **SQLite** (via PDO) |
-| Servidor | VPS Hostinger: Nginx + PHP-FPM + HTTPS (Let's Encrypt) |
+| Servidor | VPS Hostinger: container PHP + Apache atrás do Traefik que já roda na VPS (HTTPS automático) |
 | Inteligência artificial | OpenAI API (leitura de recibos; depois, conversa no WhatsApp) |
 | Gráficos | Chart.js |
 | Controle de código | Git + GitHub |
@@ -45,7 +45,7 @@ Não usar inicialmente:
 - Docker
 - Frameworks complexos
 
-**Exceção:** a Evolution API (WhatsApp) roda em Docker, isolada. O app financeiro em si continua PHP puro, sem Docker.
+**Ajuste (Fase 6):** a VPS já roda tudo em Docker, com o Traefik cuidando das portas 80/443 e do HTTPS. Por isso o AgentFin também roda num container pequeno (PHP + Apache), só para se encaixar no servidor. O código continua PHP puro, sem framework, e roda igual no computador com `php -S`. A Evolution API (WhatsApp) também é Docker.
 
 ### Por que SQLite
 
@@ -394,7 +394,7 @@ O código público fica em `/public`. Banco, recibos e chaves ficam **fora** da 
 
 ```text
 /agentfin
-├── /public                 ← raiz do Nginx
+├── /public                 ← raiz do servidor web
 │   ├── index.php           (login)
 │   ├── dashboard.php
 │   ├── transactions.php
@@ -540,7 +540,7 @@ Cuidados (é não oficial):
 
 ### Servidor
 
-- HTTPS obrigatório (Let's Encrypt).
+- HTTPS obrigatório (Let's Encrypt, emitido automaticamente pelo Traefik).
 - Firewall liberando só as portas 22, 80 e 443.
 - Atualizações automáticas de segurança do sistema operacional.
 
@@ -591,12 +591,12 @@ Cuidados (é não oficial):
 
 ### Fase 6 — Publicação na VPS
 
-- [ ] Instalar Nginx, PHP-FPM e extensão SQLite.
-- [ ] Configurar domínio e HTTPS.
-- [ ] Clonar o repositório e configurar o `.env`.
-- [ ] Criar `deploy.sh` (git pull + migrações).
-- [ ] Configurar crons (lançamentos fixos e backup).
-- [ ] Backup diário do banco e dos recibos.
+- [ ] `Dockerfile` (PHP + Apache) e `docker-compose.yml` com as labels do Traefik.
+- [ ] Subdomínio provisório na Cloudflare (registro A, nuvem cinza) e HTTPS pelo Traefik.
+- [ ] Clonar o repositório na VPS; `.env` e dados em `/opt/agentfin-data` (fora do código).
+- [ ] Criar `deploy/deploy.sh` (git pull + rebuild + migrações).
+- [ ] Configurar crons (lançamentos fixos, backup e limpeza de recibos).
+- [ ] Backup diário do banco e dos recibos (`scripts/backup.php`, guarda 14 dias).
 
 ### Fase 7 — WhatsApp: avisos de vencimento
 
@@ -653,11 +653,14 @@ O WhatsApp entra logo depois do MVP (Fases 7 e 8), sem mudar a arquitetura.
 Computador (desenvolvimento)
    ↓ git push
 GitHub (repositório privado)
-   ↓ git pull (deploy.sh)
+   ↓ git pull (deploy/deploy.sh)
 VPS Hostinger
-   ├── Nginx + PHP-FPM + HTTPS
-   ├── SQLite (/storage/app.sqlite)
-   ├── Recibos (/storage/receipts)
+   ├── Traefik (já existente) → HTTPS do subdomínio
+   ├── Container agentfin (PHP 8.4 + Apache)
+   ├── /opt/agentfin-data/.env
+   ├── /opt/agentfin-data/storage/app.sqlite
+   ├── /opt/agentfin-data/storage/receipts
+   ├── /opt/agentfin-data/storage/backups
    ├── Crons: lançamentos fixos, avisos, backup
    ├── → OpenAI API
    └── ↔ Evolution API (Docker, localhost) ↔ WhatsApp
@@ -667,7 +670,7 @@ VPS Hostinger
 
 | Parte | Memória (RAM) aproximada |
 |---|---|
-| Nginx + PHP-FPM + SQLite (o app) | 50 a 150 MB |
+| Container do app (PHP + Apache + SQLite) | 50 a 150 MB (limite de 256 MB) |
 | Evolution API + banco dela (Docker) | 400 a 800 MB |
 | **Total** | **cerca de 0,5 a 1 GB** |
 

@@ -9,7 +9,7 @@ function nav_items(): array
     return [
         'inicio'      => ['label' => 'Início',      'icon' => 'bi-house-door',     'href' => '/dashboard.php', 'ready' => true],
         'lancamentos' => ['label' => 'Lançamentos', 'icon' => 'bi-list-ul',        'href' => '/transactions.php', 'ready' => true],
-        'fixos'       => ['label' => 'Fixos',       'icon' => 'bi-arrow-repeat',   'href' => '#',              'ready' => false],
+        'fixos'       => ['label' => 'Fixos',       'icon' => 'bi-arrow-repeat',   'href' => '/recurring.php', 'ready' => true],
         'mais'        => ['label' => 'Mais',        'icon' => 'bi-grid',           'href' => '/mais.php',      'ready' => true],
     ];
 }

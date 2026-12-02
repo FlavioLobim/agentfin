@@ -515,3 +515,12 @@ input[type="date"].glass-input { color-scheme: dark; }
 .ai-filled { border-color: var(--accent-2) !important; box-shadow: var(--glow); }
 
 .tx-meta .bi-receipt { color: var(--accent-2); }
+
+/* ---------- Fase 4: fixos ---------- */
+.tx-item.is-inactive { opacity: .5; }
+.tx-meta .bi-arrow-repeat { color: var(--accent-2); }
+.amount-sm { font-size: 1.15rem; }
+.due { font-weight: 600; color: var(--text-soft); }
+.due.is-today { color: #ffc861; }
+.due.is-late { color: var(--expense); }
+input[type="month"].glass-input { color-scheme: dark; }

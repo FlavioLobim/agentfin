@@ -143,7 +143,10 @@ function validate_transaction(array $input): array
     return [$data, $errors];
 }
 
-function save_transaction(array $data, int $userId, ?int $id = null): int
+/**
+ * @param array{file:string, raw:?string}|null $receipt recibo analisado a ligar ao lançamento
+ */
+function save_transaction(array $data, int $userId, ?int $id = null, ?array $receipt = null): int
 {
     $paidAt = $data['status'] === 'pago' ? date('Y-m-d H:i:s') : null;
     $fields = [
@@ -160,12 +163,30 @@ function save_transaction(array $data, int $userId, ?int $id = null): int
     if ($id === null) {
         $stmt = db()->prepare(
             'INSERT INTO transactions
-                (user_id, type, amount_cents, date, category_id, status, paid_at, merchant, description, payment_method, source)
+                (user_id, type, amount_cents, date, category_id, status, paid_at, merchant, description, payment_method,
+                 source, receipt_image, ai_raw_json)
              VALUES
-                (:user_id, :type, :amount_cents, :date, :category_id, :status, :paid_at, :merchant, :description, :payment_method, \'manual\')'
+                (:user_id, :type, :amount_cents, :date, :category_id, :status, :paid_at, :merchant, :description, :payment_method,
+                 :source, :receipt_image, :ai_raw_json)'
         );
-        $stmt->execute($fields + [':user_id' => $userId, ':paid_at' => $paidAt]);
+        $stmt->execute($fields + [
+            ':user_id'       => $userId,
+            ':paid_at'       => $paidAt,
+            ':source'        => $receipt ? 'recibo' : 'manual',
+            ':receipt_image' => $receipt['file'] ?? null,
+            ':ai_raw_json'   => $receipt['raw'] ?? null,
+        ]);
         return (int) db()->lastInsertId();
+    }
+
+    if ($receipt !== null) {
+        // Troca o recibo do lançamento e apaga a imagem antiga
+        $old = find_transaction($id);
+        db()->prepare('UPDATE transactions SET receipt_image = ?, ai_raw_json = ? WHERE id = ?')
+            ->execute([$receipt['file'], $receipt['raw'], $id]);
+        if ($old && $old['receipt_image'] && $old['receipt_image'] !== $receipt['file']) {
+            delete_receipt_file($old['receipt_image']);
+        }
     }
 
     // Na edição, mantém o paid_at original se continuar pago
@@ -192,7 +213,11 @@ function mark_transaction_paid(int $id): void
 
 function delete_transaction(int $id): void
 {
+    $t = find_transaction($id);
     db()->prepare('DELETE FROM transactions WHERE id = ?')->execute([$id]);
+    if ($t) {
+        delete_receipt_file($t['receipt_image']);
+    }
 }
 
 /**
@@ -248,6 +273,7 @@ function render_transaction_item(array $t, bool $withActions = true): void
             <span class="tx-text">
                 <span class="tx-title"><?= e($title) ?></span>
                 <span class="tx-meta">
+                    <?php if (!empty($t['receipt_image'])): ?><i class="bi bi-receipt" title="Com recibo"></i> <?php endif; ?>
                     <?= e($t['category_name']) ?> · <?= e(substr(format_date_br($t['date']), 0, 5)) ?> · <?= e($t['user_name']) ?>
                 </span>
             </span>

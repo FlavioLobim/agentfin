@@ -35,14 +35,23 @@ $form = $existing
         'payment_method' => '',
     ];
 
+$receiptToken = '';
+
 if (is_post()) {
     csrf_verify();
     [$data, $errors] = validate_transaction($_POST);
     $form = array_merge($form, array_intersect_key($_POST, $form));
     $form['category_id'] = (int) ($form['category_id'] ?? 0);
 
+    // Recibo lido nesta tela (só vale se passou pela análise nesta sessão)
+    $receiptToken = (string) ($_POST['receipt_token'] ?? '');
+    if ($receiptToken !== '' && peek_pending_receipt($receiptToken) === null) {
+        $receiptToken = '';
+    }
+
     if (!$errors) {
-        save_transaction($data, $user['id'], $existing ? (int) $existing['id'] : null);
+        $receipt = $receiptToken !== '' ? take_pending_receipt($receiptToken) : null;
+        save_transaction($data, $user['id'], $existing ? (int) $existing['id'] : null, $receipt);
         flash('success', $existing ? 'Lançamento atualizado.' : 'Lançamento salvo.');
         redirect('/transactions.php?month=' . substr($data['date'], 0, 7));
     }
@@ -70,6 +79,31 @@ render_header($title, 'lancamentos', $user);
 
 <form method="post" class="glass-card form-card" id="transaction-form" novalidate>
     <?= csrf_field() ?>
+    <input type="hidden" name="receipt_token" id="receipt_token" value="<?= e($receiptToken) ?>">
+
+    <div class="receipt-box mb-3" id="receipt-box">
+        <input type="file" id="receipt-file" accept="image/*" hidden>
+        <div class="receipt-preview<?= ($receiptToken || !empty($existing['receipt_image'])) ? '' : ' d-none' ?>" id="receipt-preview">
+            <img id="receipt-img" alt="Recibo"
+                 src="<?= $receiptToken ? '/receipt.php?pending=' . e($receiptToken) : (!empty($existing['receipt_image']) ? '/receipt.php?id=' . (int) $existing['id'] : '') ?>">
+            <div class="receipt-info">
+                <strong id="receipt-status"><?= $receiptToken ? 'Recibo anexado' : 'Recibo salvo' ?></strong>
+                <span class="text-soft small" id="receipt-hint">
+                    <?php if (!empty($existing['receipt_image']) && !$receiptToken): ?>
+                        <a href="/receipt.php?id=<?= (int) $existing['id'] ?>" target="_blank" class="link-accent">Abrir em tamanho real</a>
+                    <?php endif; ?>
+                </span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-pill btn-glass w-100" id="receipt-button">
+            <i class="bi bi-camera me-2"></i><span><?= !empty($existing['receipt_image']) ? 'Trocar foto do recibo' : 'Ler recibo pela foto' ?></span>
+        </button>
+        <div class="receipt-loading d-none" id="receipt-loading" role="status">
+            <span class="ring"></span>
+            <span>Lendo o recibo…</span>
+        </div>
+    </div>
+    <div class="alert glass-alert d-none" id="receipt-alert" role="alert"></div>
 
     <div class="segmented mb-3" role="radiogroup" aria-label="Tipo">
         <?php foreach (TRANSACTION_TYPES as $value => $label): ?>
@@ -167,4 +201,4 @@ render_header($title, 'lancamentos', $user);
     </form>
 <?php endif; ?>
 <?php
-render_footer('lancamentos');
+render_footer('lancamentos', false);

@@ -57,3 +57,109 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         }
     });
 })();
+
+// Recibo: reduz a foto no celular, envia e preenche o formulário com o que a IA leu.
+(() => {
+    const form = document.getElementById('transaction-form');
+    const fileInput = document.getElementById('receipt-file');
+    if (!form || !fileInput) return;
+
+    const button = document.getElementById('receipt-button');
+    const loading = document.getElementById('receipt-loading');
+    const preview = document.getElementById('receipt-preview');
+    const img = document.getElementById('receipt-img');
+    const status = document.getElementById('receipt-status');
+    const hint = document.getElementById('receipt-hint');
+    const alertBox = document.getElementById('receipt-alert');
+    const token = document.getElementById('receipt_token');
+    const csrf = form.querySelector('input[name="_csrf"]').value;
+    const MAX_SIDE = 1600;
+
+    const showAlert = (type, text) => {
+        alertBox.className = `alert glass-alert alert-${type}`;
+        alertBox.textContent = text;
+    };
+
+    // Redesenha a imagem num canvas de no máximo 1600px e gera um JPEG.
+    // Isso também converte fotos HEIC do iPhone, que o navegador consegue abrir.
+    const shrink = (file) => new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+            const scale = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('blob'))), 'image/jpeg', 0.85);
+        };
+        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não consegui abrir essa imagem.')); };
+        image.src = url;
+    });
+
+    const setField = (name, value) => {
+        const el = form.querySelector(`[name="${name}"]`);
+        if (el && value !== undefined && value !== null && value !== '') {
+            el.value = value;
+            el.classList.add('ai-filled');
+        }
+    };
+
+    button.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0];
+        fileInput.value = '';
+        if (!file) return;
+
+        alertBox.classList.add('d-none');
+        button.classList.add('d-none');
+        loading.classList.remove('d-none');
+        form.querySelectorAll('.ai-filled').forEach((el) => el.classList.remove('ai-filled'));
+
+        try {
+            const blob = await shrink(file);
+            img.src = URL.createObjectURL(blob);
+            preview.classList.remove('d-none');
+            status.textContent = 'Enviando…';
+            hint.textContent = '';
+
+            const body = new FormData();
+            body.append('receipt', blob, 'recibo.jpg');
+            const res = await fetch('/api/analyze-receipt.php', {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': csrf },
+                body,
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: 'Resposta inválida do servidor.' }));
+            if (!data.ok) throw new Error(data.error || 'Falha ao enviar o recibo.');
+
+            token.value = data.token;
+            const f = data.fields || {};
+            if (f.type) {
+                const radio = form.querySelector(`input[name="type"][value="${f.type}"]`);
+                if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
+            }
+            ['amount', 'date', 'category_id', 'merchant', 'description', 'payment_method'].forEach((k) => setField(k, f[k]));
+
+            status.textContent = 'Recibo anexado';
+            if (data.warning) {
+                showAlert('warning', data.warning);
+            } else {
+                showAlert('info', 'Li o recibo e preenchi os campos destacados. Confira antes de salvar.');
+            }
+        } catch (err) {
+            showAlert('danger', err.message || 'Não foi possível ler o recibo.');
+            if (!token.value) preview.classList.add('d-none');
+        } finally {
+            loading.classList.add('d-none');
+            button.classList.remove('d-none');
+            button.querySelector('span').textContent = 'Trocar foto do recibo';
+        }
+    });
+})();
+
+// Ao mexer num campo destacado pela IA, o destaque some.
+document.getElementById('transaction-form')?.addEventListener('input', (e) => e.target.classList.remove('ai-filled'));
+document.getElementById('transaction-form')?.addEventListener('change', (e) => e.target.classList?.remove('ai-filled'));

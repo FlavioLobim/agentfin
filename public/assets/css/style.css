@@ -461,3 +461,57 @@ body.app {
 
 .form-select.glass-input option { background: var(--bg-2); color: var(--text); }
 input[type="date"].glass-input { color-scheme: dark; }
+
+/* ---------- Fase 3: recibos ---------- */
+.receipt-box { display: flex; flex-direction: column; gap: .6rem; }
+
+.receipt-preview {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: .6rem;
+    border-radius: var(--radius-sm);
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--glass-border);
+}
+
+.receipt-preview img {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.receipt-info { display: flex; flex-direction: column; min-width: 0; }
+
+.receipt-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .7rem;
+    padding: .75rem;
+    border-radius: 999px;
+    color: var(--accent-2);
+    background: rgba(46, 230, 242, 0.08);
+    border: 1px solid rgba(46, 230, 242, 0.3);
+}
+
+.receipt-loading.d-none { display: none !important; }
+
+.ring {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid rgba(46, 230, 242, 0.25);
+    border-top-color: var(--accent-2);
+    box-shadow: 0 0 12px rgba(46, 230, 242, 0.5);
+    animation: spin .8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Campos preenchidos pela IA ganham brilho ciano até o usuário conferir */
+.ai-filled { border-color: var(--accent-2) !important; box-shadow: var(--glow); }
+
+.tx-meta .bi-receipt { color: var(--accent-2); }

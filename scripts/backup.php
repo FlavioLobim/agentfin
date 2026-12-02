@@ -22,11 +22,15 @@ $dbFile = "{$dir}/app-{$stamp}.sqlite";
 db()->exec('VACUUM INTO ' . db()->quote($dbFile));
 
 $tarFile = "{$dir}/recibos-{$stamp}.tar.gz";
-if (is_dir(receipts_dir())) {
+$hasReceipts = is_dir(receipts_dir())
+    && (new FilesystemIterator(receipts_dir(), FilesystemIterator::SKIP_DOTS))->valid();
+if ($hasReceipts) { // pasta vazia: nada a compactar
     $tar = new PharData("{$dir}/recibos-{$stamp}.tar");
     $tar->buildFromDirectory(receipts_dir());
     $tar->compress(Phar::GZ);
-    unlink("{$dir}/recibos-{$stamp}.tar");
+    if (is_file("{$dir}/recibos-{$stamp}.tar")) {
+        unlink("{$dir}/recibos-{$stamp}.tar");
+    }
 }
 
 $limit = time() - 14 * 86400;

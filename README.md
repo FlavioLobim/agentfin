@@ -12,7 +12,7 @@ O plano completo está em [docs/plano.md](docs/plano.md).
 ## Status
 
 - [x] Fase 1 — Base (login, banco, layout)
-- [ ] Fase 2 — Lançamentos
+- [x] Fase 2 — Lançamentos
 - [ ] Fase 3 — Recibos com OpenAI
 - [ ] Fase 4 — Lançamentos fixos
 - [ ] Fase 5 — Dashboard

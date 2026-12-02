@@ -1,0 +1,274 @@
+<?php
+declare(strict_types=1);
+
+const TRANSACTION_TYPES = ['despesa' => 'Despesa', 'receita' => 'Receita'];
+const TRANSACTION_STATUSES = ['pago' => 'Pago', 'previsto' => 'Previsto'];
+const PAYMENT_METHODS = ['Pix', 'Cartão de débito', 'Cartão de crédito', 'Dinheiro', 'Boleto', 'Transferência', 'Outro'];
+
+/**
+ * Converte texto digitado em reais para centavos.
+ * Aceita "250", "250,5", "250,50", "1.250,50", "R$ 1.250,50" e "1250.50".
+ */
+function parse_money_to_cents(string $input): ?int
+{
+    $value = preg_replace('/[^\d,.\-]/', '', $input);
+    if ($value === '' || $value === null) {
+        return null;
+    }
+    if (str_contains($value, ',')) {
+        // Formato brasileiro: ponto = milhar, vírgula = decimal
+        $value = str_replace('.', '', $value);
+        $value = str_replace(',', '.', $value);
+    } elseif (substr_count($value, '.') > 1 || preg_match('/^\d{1,3}\.\d{3}$/', $value)) {
+        // "1.250" ou "1.250.000": pontos de milhar
+        $value = str_replace('.', '', $value);
+    }
+    if (!is_numeric($value)) {
+        return null;
+    }
+    return (int) round(((float) $value) * 100);
+}
+
+/** Centavos para o formato do campo de valor: 125050 -> "1.250,50". */
+function cents_to_input(int $cents): string
+{
+    return number_format($cents / 100, 2, ',', '.');
+}
+
+function format_date_br(string $isoDate): string
+{
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', substr($isoDate, 0, 10));
+    return $d ? $d->format('d/m/Y') : $isoDate;
+}
+
+function is_valid_date(string $date): bool
+{
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    return $d !== false && $d->format('Y-m-d') === $date;
+}
+
+function is_valid_month(string $month): bool
+{
+    $d = DateTimeImmutable::createFromFormat('!Y-m', $month);
+    return $d !== false && $d->format('Y-m') === $month;
+}
+
+function month_label(string $month): string
+{
+    static $names = ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+                     'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    [$y, $m] = array_map('intval', explode('-', $month));
+    return $names[$m] . ' de ' . $y;
+}
+
+function shift_month(string $month, int $delta): string
+{
+    return (new DateTimeImmutable($month . '-01'))->modify(($delta >= 0 ? '+' : '') . $delta . ' month')->format('Y-m');
+}
+
+/** @return array<int, array{id:int, name:string, type:string, icon:?string}> */
+function active_categories(): array
+{
+    return db()->query(
+        "SELECT id, name, type, icon FROM categories WHERE active = 1 ORDER BY type, name = 'Outros', name"
+    )->fetchAll();
+}
+
+/** @return array<int, array{id:int, name:string}> */
+function active_users(): array
+{
+    return db()->query('SELECT id, name FROM users WHERE active = 1 ORDER BY id')->fetchAll();
+}
+
+function find_transaction(int $id): ?array
+{
+    $stmt = db()->prepare(
+        'SELECT t.*, u.name AS user_name FROM transactions t JOIN users u ON u.id = t.user_id WHERE t.id = ?'
+    );
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+/**
+ * Valida os dados do formulário.
+ * @return array{0: array<string, mixed>, 1: array<string, string>} [dados limpos, erros por campo]
+ */
+function validate_transaction(array $input): array
+{
+    $errors = [];
+    $data = [
+        'type'           => (string) ($input['type'] ?? ''),
+        'amount_cents'   => parse_money_to_cents((string) ($input['amount'] ?? '')),
+        'date'           => (string) ($input['date'] ?? ''),
+        'category_id'    => (int) ($input['category_id'] ?? 0),
+        'status'         => (string) ($input['status'] ?? 'pago'),
+        'merchant'       => trim((string) ($input['merchant'] ?? '')),
+        'description'    => trim((string) ($input['description'] ?? '')),
+        'payment_method' => trim((string) ($input['payment_method'] ?? '')),
+    ];
+
+    if (!isset(TRANSACTION_TYPES[$data['type']])) {
+        $errors['type'] = 'Escolha despesa ou receita.';
+    }
+    if ($data['amount_cents'] === null || $data['amount_cents'] <= 0) {
+        $errors['amount'] = 'Informe um valor maior que zero.';
+    } elseif ($data['amount_cents'] > 100_000_000_00) {
+        $errors['amount'] = 'Valor alto demais.';
+    }
+    if (!is_valid_date($data['date'])) {
+        $errors['date'] = 'Informe uma data válida.';
+    }
+    if (!isset(TRANSACTION_STATUSES[$data['status']])) {
+        $errors['status'] = 'Status inválido.';
+    }
+    if ($data['payment_method'] !== '' && !in_array($data['payment_method'], PAYMENT_METHODS, true)) {
+        $errors['payment_method'] = 'Forma de pagamento inválida.';
+    }
+    if (mb_strlen($data['merchant']) > 120) {
+        $errors['merchant'] = 'Máximo de 120 caracteres.';
+    }
+    if (mb_strlen($data['description']) > 500) {
+        $errors['description'] = 'Máximo de 500 caracteres.';
+    }
+
+    $stmt = db()->prepare('SELECT type FROM categories WHERE id = ? AND active = 1');
+    $stmt->execute([$data['category_id']]);
+    $categoryType = $stmt->fetchColumn();
+    if ($categoryType === false) {
+        $errors['category_id'] = 'Escolha uma categoria.';
+    } elseif (!isset($errors['type']) && $categoryType !== $data['type']) {
+        $errors['category_id'] = 'Essa categoria não é de ' . mb_strtolower(TRANSACTION_TYPES[$data['type']]) . '.';
+    }
+
+    return [$data, $errors];
+}
+
+function save_transaction(array $data, int $userId, ?int $id = null): int
+{
+    $paidAt = $data['status'] === 'pago' ? date('Y-m-d H:i:s') : null;
+    $fields = [
+        ':type'           => $data['type'],
+        ':amount_cents'   => $data['amount_cents'],
+        ':date'           => $data['date'],
+        ':category_id'    => $data['category_id'],
+        ':status'         => $data['status'],
+        ':merchant'       => $data['merchant'] !== '' ? $data['merchant'] : null,
+        ':description'    => $data['description'] !== '' ? $data['description'] : null,
+        ':payment_method' => $data['payment_method'] !== '' ? $data['payment_method'] : null,
+    ];
+
+    if ($id === null) {
+        $stmt = db()->prepare(
+            'INSERT INTO transactions
+                (user_id, type, amount_cents, date, category_id, status, paid_at, merchant, description, payment_method, source)
+             VALUES
+                (:user_id, :type, :amount_cents, :date, :category_id, :status, :paid_at, :merchant, :description, :payment_method, \'manual\')'
+        );
+        $stmt->execute($fields + [':user_id' => $userId, ':paid_at' => $paidAt]);
+        return (int) db()->lastInsertId();
+    }
+
+    // Na edição, mantém o paid_at original se continuar pago
+    $stmt = db()->prepare(
+        "UPDATE transactions SET
+            type = :type, amount_cents = :amount_cents, date = :date, category_id = :category_id,
+            status = :status,
+            paid_at = CASE WHEN :status = 'pago' THEN COALESCE(paid_at, :paid_at) ELSE NULL END,
+            merchant = :merchant, description = :description, payment_method = :payment_method,
+            updated_at = datetime('now')
+         WHERE id = :id"
+    );
+    $stmt->execute($fields + [':paid_at' => $paidAt ?? date('Y-m-d H:i:s'), ':id' => $id]);
+    return $id;
+}
+
+function mark_transaction_paid(int $id): void
+{
+    db()->prepare(
+        "UPDATE transactions SET status = 'pago', paid_at = ?, updated_at = datetime('now')
+          WHERE id = ? AND status = 'previsto'"
+    )->execute([date('Y-m-d H:i:s'), $id]);
+}
+
+function delete_transaction(int $id): void
+{
+    db()->prepare('DELETE FROM transactions WHERE id = ?')->execute([$id]);
+}
+
+/**
+ * Lista lançamentos de um mês com filtros opcionais.
+ * @param array{month:string, type?:string, status?:string, user_id?:int} $filters
+ */
+function list_transactions(array $filters, ?int $limit = null): array
+{
+    $where = ['t.date BETWEEN :start AND :end'];
+    $start = $filters['month'] . '-01';
+    $params = [
+        ':start' => $start,
+        ':end'   => (new DateTimeImmutable($start))->format('Y-m-t'),
+    ];
+    if (!empty($filters['type']) && isset(TRANSACTION_TYPES[$filters['type']])) {
+        $where[] = 't.type = :type';
+        $params[':type'] = $filters['type'];
+    }
+    if (!empty($filters['status']) && isset(TRANSACTION_STATUSES[$filters['status']])) {
+        $where[] = 't.status = :status';
+        $params[':status'] = $filters['status'];
+    }
+    if (!empty($filters['user_id'])) {
+        $where[] = 't.user_id = :user_id';
+        $params[':user_id'] = (int) $filters['user_id'];
+    }
+
+    $sql = 'SELECT t.*, c.name AS category_name, c.icon AS category_icon, u.name AS user_name
+              FROM transactions t
+              JOIN categories c ON c.id = t.category_id
+              JOIN users u ON u.id = t.user_id
+             WHERE ' . implode(' AND ', $where) . '
+             ORDER BY t.date DESC, t.id DESC';
+    if ($limit !== null) {
+        $sql .= ' LIMIT ' . max(1, $limit);
+    }
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+/** Bloco HTML de um lançamento na lista. */
+function render_transaction_item(array $t, bool $withActions = true): void
+{
+    $isIncome = $t['type'] === 'receita';
+    $title = $t['merchant'] ?: ($t['description'] ?: $t['category_name']);
+    ?>
+    <li class="tx-item">
+        <a class="tx-main" href="/transaction-form.php?id=<?= (int) $t['id'] ?>">
+            <span class="tx-icon <?= $isIncome ? 'is-income' : 'is-expense' ?>">
+                <i class="bi <?= e($t['category_icon'] ?: 'bi-tag') ?>"></i>
+            </span>
+            <span class="tx-text">
+                <span class="tx-title"><?= e($title) ?></span>
+                <span class="tx-meta">
+                    <?= e($t['category_name']) ?> · <?= e(substr(format_date_br($t['date']), 0, 5)) ?> · <?= e($t['user_name']) ?>
+                </span>
+            </span>
+            <span class="tx-amount <?= $isIncome ? 'text-income' : 'text-expense' ?>">
+                <?= $isIncome ? '+' : '−' ?> <?= e(money((int) $t['amount_cents'])) ?>
+                <?php if ($t['status'] === 'previsto'): ?>
+                    <span class="badge-previsto">previsto</span>
+                <?php endif; ?>
+            </span>
+        </a>
+        <?php if ($withActions && $t['status'] === 'previsto'): ?>
+            <form method="post" action="/transaction-action.php" class="tx-pay">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="pay">
+                <input type="hidden" name="id" value="<?= (int) $t['id'] ?>">
+                <input type="hidden" name="back" value="<?= e($_SERVER['REQUEST_URI'] ?? '/transactions.php') ?>">
+                <button type="submit" class="btn btn-sm btn-pill btn-glass">
+                    <i class="bi bi-check2"></i> <?= $isIncome ? 'Recebido' : 'Pago' ?>
+                </button>
+            </form>
+        <?php endif; ?>
+    </li>
+    <?php
+}

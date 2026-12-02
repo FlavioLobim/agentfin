@@ -271,3 +271,193 @@ body.app {
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }
+
+/* ---------- Fase 2: lançamentos ---------- */
+.link-accent { color: var(--accent-2); text-decoration: none; }
+
+.btn-back {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--text);
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
+    text-decoration: none;
+}
+
+.month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.month-nav a {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--text);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    text-decoration: none;
+}
+
+/* Filtros em "pílulas" com rolagem horizontal no celular */
+.chips {
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+
+.chips::-webkit-scrollbar { display: none; }
+
+.chip {
+    flex: 0 0 auto;
+    padding: .4rem .9rem;
+    border-radius: 999px;
+    font-size: .85rem;
+    color: var(--text-soft);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    text-decoration: none;
+}
+
+.chip.active {
+    color: var(--text);
+    background: rgba(61, 123, 255, 0.25);
+    border-color: rgba(61, 123, 255, 0.6);
+}
+
+.chip-sep { flex: 0 0 1px; background: var(--glass-border); margin: .2rem .1rem; }
+
+/* Lista de lançamentos */
+.tx-list { list-style: none; margin: 0; padding: .3rem .4rem; }
+.tx-list:hover { transform: none; }
+
+.tx-item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .55rem .5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tx-item:last-child { border-bottom: 0; }
+
+.tx-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.tx-icon {
+    flex: 0 0 40px;
+    height: 40px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-size: 1.05rem;
+}
+
+.tx-icon.is-expense { background: rgba(255, 122, 107, 0.14); color: var(--expense); }
+.tx-icon.is-income  { background: rgba(52, 211, 153, 0.14); color: var(--income); }
+
+.tx-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.tx-title,
+.tx-meta {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tx-title { font-weight: 600; }
+.tx-meta  { font-size: .78rem; color: var(--text-soft); }
+
+.tx-amount {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.badge-previsto {
+    margin-top: .15rem;
+    padding: .05rem .5rem;
+    border-radius: 999px;
+    font-size: .68rem;
+    font-weight: 600;
+    color: var(--accent-2);
+    background: rgba(46, 230, 242, 0.12);
+}
+
+.tx-pay .btn { padding: .3rem .7rem; font-size: .78rem; }
+
+/* Formulário */
+.form-card:hover { transform: none; }
+
+.segmented {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: .3rem;
+    padding: .3rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--glass-border);
+}
+
+.segmented-option {
+    text-align: center;
+    padding: .55rem .5rem;
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--text-soft);
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+
+.segmented-sm .segmented-option { padding: .45rem .3rem; font-size: .85rem; }
+
+.btn-check:checked + .segmented-option {
+    color: #fff;
+    background: linear-gradient(135deg, #4d8bff, var(--accent));
+    box-shadow: 0 6px 16px rgba(61, 123, 255, 0.35);
+}
+
+.btn-check:checked + .segmented-option.is-despesa { background: linear-gradient(135deg, #ff8f7f, #f0604f); box-shadow: 0 6px 16px rgba(240, 96, 79, 0.35); }
+.btn-check:checked + .segmented-option.is-receita { background: linear-gradient(135deg, #45e0a8, #1fb985); box-shadow: 0 6px 16px rgba(31, 185, 133, 0.35); }
+.btn-check:focus-visible + .segmented-option { box-shadow: var(--glow); }
+
+.input-money { position: relative; }
+
+.input-money span {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-soft);
+    font-weight: 600;
+}
+
+.amount-input {
+    padding-left: 3rem !important;
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.form-select.glass-input option { background: var(--bg-2); color: var(--text); }
+input[type="date"].glass-input { color-scheme: dark; }

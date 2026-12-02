@@ -8,7 +8,7 @@ function nav_items(): array
 {
     return [
         'inicio'      => ['label' => 'Início',      'icon' => 'bi-house-door',     'href' => '/dashboard.php', 'ready' => true],
-        'lancamentos' => ['label' => 'Lançamentos', 'icon' => 'bi-list-ul',        'href' => '#',              'ready' => false],
+        'lancamentos' => ['label' => 'Lançamentos', 'icon' => 'bi-list-ul',        'href' => '/transactions.php', 'ready' => true],
         'fixos'       => ['label' => 'Fixos',       'icon' => 'bi-arrow-repeat',   'href' => '#',              'ready' => false],
         'mais'        => ['label' => 'Mais',        'icon' => 'bi-grid',           'href' => '/mais.php',      'ready' => true],
     ];
@@ -66,7 +66,7 @@ function render_footer(string $active): void
     ?>
 </main>
 
-<a href="#" class="fab is-disabled" aria-disabled="true" title="Novo lançamento (disponível na Fase 2)">
+<a href="/transaction-form.php" class="fab" title="Novo lançamento" aria-label="Novo lançamento">
     <i class="bi bi-plus-lg"></i>
 </a>
 

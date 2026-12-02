@@ -1,0 +1,170 @@
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/../src/bootstrap.php';
+
+$user = require_login();
+
+$id = isset($_GET['id']) ? (int) $_GET['id'] : null;
+$existing = $id ? find_transaction($id) : null;
+if ($id && $existing === null) {
+    flash('error', 'Lançamento não encontrado.');
+    redirect('/transactions.php');
+}
+
+$errors = [];
+$form = $existing
+    ? [
+        'type'           => $existing['type'],
+        'amount'         => cents_to_input((int) $existing['amount_cents']),
+        'date'           => $existing['date'],
+        'category_id'    => (int) $existing['category_id'],
+        'status'         => $existing['status'],
+        'merchant'       => (string) $existing['merchant'],
+        'description'    => (string) $existing['description'],
+        'payment_method' => (string) $existing['payment_method'],
+    ]
+    : [
+        'type'           => ($_GET['type'] ?? '') === 'receita' ? 'receita' : 'despesa',
+        'amount'         => '',
+        'date'           => date('Y-m-d'),
+        'category_id'    => 0,
+        'status'         => 'pago',
+        'merchant'       => '',
+        'description'    => '',
+        'payment_method' => '',
+    ];
+
+if (is_post()) {
+    csrf_verify();
+    [$data, $errors] = validate_transaction($_POST);
+    $form = array_merge($form, array_intersect_key($_POST, $form));
+    $form['category_id'] = (int) ($form['category_id'] ?? 0);
+
+    if (!$errors) {
+        save_transaction($data, $user['id'], $existing ? (int) $existing['id'] : null);
+        flash('success', $existing ? 'Lançamento atualizado.' : 'Lançamento salvo.');
+        redirect('/transactions.php?month=' . substr($data['date'], 0, 7));
+    }
+}
+
+$categories = active_categories();
+$title = $existing ? 'Editar lançamento' : 'Novo lançamento';
+
+/** Mostra a mensagem de erro de um campo, se houver. */
+$fieldError = static function (string $field) use ($errors): string {
+    return isset($errors[$field]) ? '<div class="invalid-feedback d-block">' . e($errors[$field]) . '</div>' : '';
+};
+$invalid = static fn (string $field): string => isset($errors[$field]) ? ' is-invalid' : '';
+
+render_header($title, 'lancamentos', $user);
+?>
+<div class="d-flex align-items-center gap-2 mb-3">
+    <a href="/transactions.php" class="btn-back" aria-label="Voltar"><i class="bi bi-chevron-left"></i></a>
+    <h1 class="h4 mb-0"><?= e($title) ?></h1>
+</div>
+
+<?php if ($errors): ?>
+    <div class="alert alert-danger glass-alert">Confira os campos destacados.</div>
+<?php endif; ?>
+
+<form method="post" class="glass-card form-card" id="transaction-form" novalidate>
+    <?= csrf_field() ?>
+
+    <div class="segmented mb-3" role="radiogroup" aria-label="Tipo">
+        <?php foreach (TRANSACTION_TYPES as $value => $label): ?>
+            <input type="radio" class="btn-check" name="type" id="type-<?= $value ?>" value="<?= $value ?>"
+                   <?= $form['type'] === $value ? 'checked' : '' ?>>
+            <label class="segmented-option is-<?= $value ?>" for="type-<?= $value ?>"><?= e($label) ?></label>
+        <?php endforeach; ?>
+    </div>
+    <?= $fieldError('type') ?>
+
+    <div class="mb-3">
+        <label for="amount" class="form-label">Valor</label>
+        <div class="input-money">
+            <span>R$</span>
+            <input type="text" inputmode="decimal" class="form-control glass-input amount-input<?= $invalid('amount') ?>"
+                   id="amount" name="amount" value="<?= e((string) $form['amount']) ?>" placeholder="0,00" required autocomplete="off">
+        </div>
+        <?= $fieldError('amount') ?>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-7">
+            <label for="date" class="form-label">Data</label>
+            <input type="date" class="form-control glass-input<?= $invalid('date') ?>" id="date" name="date"
+                   value="<?= e((string) $form['date']) ?>" required>
+            <?= $fieldError('date') ?>
+        </div>
+        <div class="col-5">
+            <label class="form-label">Status</label>
+            <div class="segmented segmented-sm" role="radiogroup" aria-label="Status">
+                <?php foreach (TRANSACTION_STATUSES as $value => $label): ?>
+                    <input type="radio" class="btn-check" name="status" id="status-<?= $value ?>" value="<?= $value ?>"
+                           <?= $form['status'] === $value ? 'checked' : '' ?>>
+                    <label class="segmented-option" for="status-<?= $value ?>"><?= e($label) ?></label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label for="category_id" class="form-label">Categoria</label>
+        <select class="form-select glass-input<?= $invalid('category_id') ?>" id="category_id" name="category_id" required>
+            <option value="">Escolha…</option>
+            <?php foreach ($categories as $c): ?>
+                <option value="<?= (int) $c['id'] ?>" data-type="<?= e($c['type']) ?>"
+                    <?= (int) $c['id'] === (int) $form['category_id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?= $fieldError('category_id') ?>
+    </div>
+
+    <div class="mb-3">
+        <label for="merchant" class="form-label" data-label-despesa="Estabelecimento" data-label-receita="Origem">Estabelecimento</label>
+        <input type="text" class="form-control glass-input<?= $invalid('merchant') ?>" id="merchant" name="merchant"
+               value="<?= e((string) $form['merchant']) ?>" maxlength="120" placeholder="Ex.: Mercado Bom Preço">
+        <?= $fieldError('merchant') ?>
+    </div>
+
+    <div class="mb-3">
+        <label for="payment_method" class="form-label">Forma de pagamento</label>
+        <select class="form-select glass-input<?= $invalid('payment_method') ?>" id="payment_method" name="payment_method">
+            <option value="">—</option>
+            <?php foreach (PAYMENT_METHODS as $method): ?>
+                <option <?= $form['payment_method'] === $method ? 'selected' : '' ?>><?= e($method) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?= $fieldError('payment_method') ?>
+    </div>
+
+    <div class="mb-4">
+        <label for="description" class="form-label">Descrição <span class="text-soft">(opcional)</span></label>
+        <textarea class="form-control glass-input<?= $invalid('description') ?>" id="description" name="description"
+                  rows="2" maxlength="500"><?= e((string) $form['description']) ?></textarea>
+        <?= $fieldError('description') ?>
+    </div>
+
+    <button type="submit" class="btn btn-pill btn-primary w-100">
+        <?= $existing ? 'Salvar alterações' : 'Salvar lançamento' ?>
+    </button>
+</form>
+
+<?php if ($existing): ?>
+    <p class="text-soft small text-center mt-3 mb-2">
+        Registrado por <?= e($existing['user_name']) ?>
+        em <?= e(format_date_br($existing['created_at'])) ?>
+    </p>
+    <form method="post" action="/transaction-action.php" data-confirm="Excluir este lançamento?">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="id" value="<?= (int) $existing['id'] ?>">
+        <input type="hidden" name="back" value="/transactions.php?month=<?= e(substr($existing['date'], 0, 7)) ?>">
+        <button type="submit" class="btn btn-pill btn-outline-danger w-100">
+            <i class="bi bi-trash3 me-1"></i> Excluir
+        </button>
+    </form>
+<?php endif; ?>
+<?php
+render_footer('lancamentos');

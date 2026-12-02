@@ -1,0 +1,13 @@
+# Segredos
+.env
+
+# Dados locais (banco e recibos)
+/storage/*
+!/storage/.gitkeep
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

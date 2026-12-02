@@ -54,9 +54,26 @@ render_header('Início', 'inicio', $user);
     </div>
 </section>
 
-<section class="glass-card empty-state">
-    <i class="bi bi-stars"></i>
-    <p class="mb-0">Os lançamentos chegam na próxima fase. Por enquanto, a base está pronta.</p>
+<?php
+$recent = list_transactions(['month' => date('Y-m')], 6);
+?>
+<section class="mb-3">
+    <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <h2 class="h6 mb-0">Últimos lançamentos</h2>
+        <a href="/transactions.php" class="small link-accent">Ver todos</a>
+    </div>
+    <?php if (!$recent): ?>
+        <div class="glass-card empty-state">
+            <i class="bi bi-stars"></i>
+            <p class="mb-0">Nada lançado este mês. Toque no <strong>+</strong> para começar.</p>
+        </div>
+    <?php else: ?>
+        <ul class="glass-card tx-list">
+            <?php foreach ($recent as $t) {
+                render_transaction_item($t);
+            } ?>
+        </ul>
+    <?php endif; ?>
 </section>
 <?php
 render_footer('inicio');

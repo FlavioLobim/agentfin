@@ -42,3 +42,10 @@ function is_post(): bool
 {
     return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 }
+
+/** Só aceita caminhos internos ("/algo"), para evitar redirecionar para outro site. */
+function safe_back(?string $url, string $fallback): string
+{
+    $url = (string) $url;
+    return (str_starts_with($url, '/') && !str_starts_with($url, '//') && !str_contains($url, '\\')) ? $url : $fallback;
+}

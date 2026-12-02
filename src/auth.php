@@ -34,7 +34,26 @@ function require_login(): array
     if ($user === null) {
         redirect('/index.php');
     }
-    return $user;
+
+    // Confere no banco a cada página: quem foi desativado sai na hora,
+    // e mudanças de nome/e-mail/tipo de acesso valem sem precisar entrar de novo.
+    $stmt = db()->prepare('SELECT id, name, email, role, active FROM users WHERE id = ?');
+    $stmt->execute([$user['id']]);
+    $fresh = $stmt->fetch();
+    if (!$fresh || !(int) $fresh['active']) {
+        logout();
+        start_session();
+        flash('error', 'Seu acesso foi desativado.');
+        redirect('/index.php');
+    }
+
+    $_SESSION['user'] = [
+        'id'    => (int) $fresh['id'],
+        'name'  => $fresh['name'],
+        'email' => $fresh['email'],
+        'role'  => $fresh['role'],
+    ];
+    return $_SESSION['user'];
 }
 
 function require_admin(): array

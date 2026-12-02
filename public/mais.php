@@ -19,6 +19,24 @@ render_header('Mais', 'mais', $user);
     </div>
 </section>
 
+<nav class="glass-card tx-list mb-3">
+    <a class="tx-item tx-main" href="/senha.php">
+        <span class="tx-icon is-income"><i class="bi bi-key"></i></span>
+        <span class="tx-text"><span class="tx-title">Trocar senha</span></span>
+        <i class="bi bi-chevron-right text-soft"></i>
+    </a>
+    <?php if ($user['role'] === 'admin'): ?>
+        <a class="tx-item tx-main" href="/usuarios.php">
+            <span class="tx-icon is-income"><i class="bi bi-people"></i></span>
+            <span class="tx-text">
+                <span class="tx-title">Usuários</span>
+                <span class="tx-meta">Incluir pessoas, trocar senhas, desativar</span>
+            </span>
+            <i class="bi bi-chevron-right text-soft"></i>
+        </a>
+    <?php endif; ?>
+</nav>
+
 <form method="post" action="/logout.php">
     <?= csrf_field() ?>
     <button type="submit" class="btn btn-pill btn-glass w-100">

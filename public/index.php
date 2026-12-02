@@ -32,6 +32,7 @@ render_head('Entrar');
         </div>
         <p class="text-soft mb-4">Finanças da casa</p>
 
+        <?php render_flashes(); ?>
         <?php if ($error): ?>
             <div class="alert alert-danger glass-alert" role="alert"><?= e($error) ?></div>
         <?php endif; ?>

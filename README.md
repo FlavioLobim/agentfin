@@ -13,14 +13,16 @@ O plano completo está em [docs/plano.md](docs/plano.md).
 
 - [x] Fase 1 — Base (login, banco, layout)
 - [x] Fase 2 — Lançamentos
-- [ ] Fase 3 — Recibos com OpenAI
+- [x] Fase 3 — Recibos com OpenAI
 - [ ] Fase 4 — Lançamentos fixos
 - [ ] Fase 5 — Dashboard
 - [ ] Fase 6 — Publicação na VPS
 
 ## Rodando no computador
 
-Requisitos: PHP 8.1+ com as extensões `pdo_sqlite` e `mbstring`.
+Requisitos: PHP 8.1+ com as extensões `pdo_sqlite`, `mbstring`, `curl` e `fileinfo`.
+
+Para a leitura de recibos, coloque sua chave em `OPENAI_API_KEY` no `.env`. Sem a chave, o app funciona e guarda a foto, mas não preenche os campos sozinho.
 
 ```bash
 cp .env.example .env          # preencha os e-mails (USER1_EMAIL, USER2_EMAIL)

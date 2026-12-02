@@ -61,14 +61,16 @@ function render_header(string $title, string $active, array $user): void
 }
 
 /** Fecha a página autenticada: botão "+" e navegação inferior. */
-function render_footer(string $active): void
+function render_footer(string $active, bool $showFab = true): void
 {
     ?>
 </main>
 
+<?php if ($showFab): ?>
 <a href="/transaction-form.php" class="fab" title="Novo lançamento" aria-label="Novo lançamento">
     <i class="bi bi-plus-lg"></i>
 </a>
+<?php endif; ?>
 
 <nav class="bottom-nav" aria-label="Navegação principal">
     <?php foreach (nav_items() as $key => $item): ?>

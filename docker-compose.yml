@@ -1,0 +1,27 @@
+# AgentFin na VPS, atrás do Traefik que já existe.
+# Os valores ${...} vêm do arquivo deploy.env (ver deploy/deploy.env.example).
+services:
+  agentfin:
+    build: .
+    image: agentfin:latest
+    container_name: agentfin
+    restart: unless-stopped
+    volumes:
+      - ${AGENTFIN_DATA:-/opt/agentfin-data}/storage:/var/www/app/storage
+      - ${AGENTFIN_DATA:-/opt/agentfin-data}/.env:/var/www/app/.env:ro
+    networks:
+      - traefik
+    mem_limit: 256m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK}
+      - traefik.http.routers.agentfin.rule=Host(`${AGENTFIN_HOST}`)
+      - traefik.http.routers.agentfin.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.agentfin.tls=true
+      - traefik.http.routers.agentfin.tls.certresolver=${TRAEFIK_CERTRESOLVER}
+      - traefik.http.services.agentfin.loadbalancer.server.port=80
+
+networks:
+  traefik:
+    name: ${TRAEFIK_NETWORK}
+    external: true

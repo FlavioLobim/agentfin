@@ -1,0 +1,7 @@
+# Rotinas do AgentFin (crontab do usuário flavio na VPS: crontab -e)
+# Fixos do mês: garante os lançamentos "previstos" (roda todo dia, sem duplicar)
+10 0 * * * docker exec -u www-data agentfin php cron/generate-recurring.php >> /opt/agentfin-data/cron.log 2>&1
+# Backup do banco e dos recibos (guarda 14 dias)
+30 3 * * * docker exec -u www-data agentfin php scripts/backup.php >> /opt/agentfin-data/cron.log 2>&1
+# Limpeza de fotos de recibo que não viraram lançamento
+0 4 * * 0 docker exec -u www-data agentfin php scripts/cleanup-receipts.php >> /opt/agentfin-data/cron.log 2>&1

@@ -23,6 +23,15 @@ switch ($_POST['action'] ?? '') {
         mark_transaction_paid($id);
         flash('success', $transaction['type'] === 'receita' ? 'Marcado como recebido.' : 'Marcado como pago.');
         break;
+    case 'delete_rest':
+        if (empty($transaction['installment_group'])) {
+            delete_transaction($id);
+            flash('success', 'Lançamento excluído.');
+            break;
+        }
+        $n = delete_installments_from($transaction);
+        flash('success', $n === 1 ? 'Parcela excluída.' : $n . ' parcelas excluídas.');
+        break;
     case 'delete':
         delete_transaction($id);
         flash('success', 'Lançamento excluído.');

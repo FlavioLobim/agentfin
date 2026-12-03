@@ -206,3 +206,48 @@ if ('serviceWorker' in navigator) {
 document.querySelectorAll('[data-autosubmit]').forEach((el) => {
     el.addEventListener('change', () => el.form && el.form.submit());
 });
+
+// Compra parcelada: mostra/esconde os campos e calcula o resumo das parcelas
+(() => {
+    const box = document.getElementById('installments-box');
+    if (!box) return;
+    const toggle = document.getElementById('installments_on');
+    const count = document.getElementById('installments');
+    const preview = document.getElementById('installments-preview');
+    const amount = document.getElementById('amount');
+    const date = document.getElementById('date');
+    const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const toCents = (txt) => {
+        let v = (txt || '').replace(/[^\d,.-]/g, '');
+        if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');
+        else if ((v.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(v)) v = v.replace(/\./g, '');
+        const n = parseFloat(v);
+        return Number.isFinite(n) ? Math.round(n * 100) : 0;
+    };
+    const update = () => {
+        box.classList.toggle('is-on', toggle.checked);
+        if (!toggle.checked) return;
+        const n = Number(count.value) || 2;
+        const mode = box.querySelector('input[name="installment_mode"]:checked')?.value || 'total';
+        const cents = toCents(amount.value);
+        if (!cents) { preview.textContent = 'Digite o valor para ver as parcelas.'; return; }
+        const total = mode === 'parcela' ? cents * n : cents;
+        const base = Math.floor(total / n), first = base + (total - base * n);
+        let last = '';
+        if (date.value) {
+            const [y, m] = date.value.split('-').map(Number);
+            const idx = (m - 1) + (n - 1);
+            last = ' · última em ' + months[idx % 12] + '/' + String(y + Math.floor(idx / 12)).slice(2);
+        }
+        preview.innerHTML = '';
+        const strong = document.createElement('strong');
+        strong.textContent = n + 'x de ' + brl(base);
+        preview.append(strong, document.createTextNode(
+            (first !== base ? ' (1ª de ' + brl(first) + ')' : '') + ' · total ' + brl(total) + last));
+    };
+    [toggle, count, amount, date].forEach((el) => el && el.addEventListener('input', update));
+    [toggle, count, date].forEach((el) => el && el.addEventListener('change', update));
+    box.querySelectorAll('input[name="installment_mode"]').forEach((el) => el.addEventListener('change', update));
+    update();
+})();

@@ -203,6 +203,106 @@ function save_transaction(array $data, int $userId, ?int $id = null, ?array $rec
     return $id;
 }
 
+const INSTALLMENTS_MAX = 48;
+
+/**
+ * Lê os campos de parcelamento do formulário (só para lançamento novo).
+ * @return array{0: ?array{count:int, mode:string}, 1: array<string, string>} [parcelamento ou null, erros]
+ */
+function validate_installments(array $input): array
+{
+    if (empty($input['installments_on'])) {
+        return [null, []];
+    }
+    $count = (int) ($input['installments'] ?? 0);
+    $mode = ($input['installment_mode'] ?? 'total') === 'parcela' ? 'parcela' : 'total';
+    if ($count < 2 || $count > INSTALLMENTS_MAX) {
+        return [null, ['installments' => 'Escolha de 2 a ' . INSTALLMENTS_MAX . ' parcelas.']];
+    }
+    return [['count' => $count, 'mode' => $mode], []];
+}
+
+/**
+ * Divide o valor e as datas das parcelas. O centavo que sobra da divisão vai na 1ª parcela.
+ * A partir da 2ª, a data é o mesmo dia nos meses seguintes (ou o último dia, em meses mais curtos).
+ * @return array<int, array{number:int, amount_cents:int, date:string}>
+ */
+function plan_installments(int $amountCents, string $mode, int $count, string $firstDate): array
+{
+    $total = $mode === 'parcela' ? $amountCents * $count : $amountCents;
+    $base = intdiv($total, $count);
+    $first = new DateTimeImmutable($firstDate);
+    $day = (int) $first->format('d');
+    $out = [];
+    for ($i = 0; $i < $count; $i++) {
+        $month = $first->modify('first day of this month')->modify("+{$i} month");
+        $d = min($day, (int) $month->format('t'));
+        $out[] = [
+            'number'       => $i + 1,
+            'amount_cents' => $base + ($i === 0 ? $total - $base * $count : 0),
+            'date'         => $month->format('Y-m-') . str_pad((string) $d, 2, '0', STR_PAD_LEFT),
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Cria todas as parcelas de uma compra. As parcelas com data futura ficam como "previsto".
+ * @return int id da 1ª parcela
+ */
+function save_installments(array $data, array $installments, int $userId, ?array $receipt = null): int
+{
+    $plan = plan_installments((int) $data['amount_cents'], $installments['mode'], $installments['count'], $data['date']);
+    $group = bin2hex(random_bytes(8));
+    $today = date('Y-m-d');
+    $firstId = 0;
+    db()->beginTransaction();
+    try {
+        foreach ($plan as $p) {
+            $row = $data;
+            $row['amount_cents'] = $p['amount_cents'];
+            $row['date'] = $p['date'];
+            if ($p['number'] > 1 && $p['date'] > $today) {
+                $row['status'] = 'previsto';
+            }
+            $id = save_transaction($row, $userId, null, $p['number'] === 1 ? $receipt : null);
+            db()->prepare(
+                'UPDATE transactions SET installment_group = ?, installment_number = ?, installment_total = ? WHERE id = ?'
+            )->execute([$group, $p['number'], $installments['count'], $id]);
+            $firstId = $firstId ?: $id;
+        }
+        db()->commit();
+    } catch (Throwable $e) {
+        db()->rollBack();
+        throw $e;
+    }
+    return $firstId;
+}
+
+/** Parcelas do mesmo grupo, a partir de um número (inclusive). */
+function installment_siblings(array $t, int $fromNumber = 1): array
+{
+    if (empty($t['installment_group'])) {
+        return [];
+    }
+    $stmt = db()->prepare(
+        'SELECT id, installment_number, date, amount_cents, status FROM transactions
+          WHERE installment_group = ? AND installment_number >= ? ORDER BY installment_number'
+    );
+    $stmt->execute([$t['installment_group'], $fromNumber]);
+    return $stmt->fetchAll();
+}
+
+/** Exclui esta parcela e as seguintes do mesmo grupo. @return int quantas foram excluídas */
+function delete_installments_from(array $t): int
+{
+    $ids = array_column(installment_siblings($t, (int) $t['installment_number']), 'id');
+    foreach ($ids as $id) {
+        delete_transaction((int) $id);
+    }
+    return count($ids);
+}
+
 function mark_transaction_paid(int $id): void
 {
     db()->prepare(
@@ -297,6 +397,7 @@ function render_transaction_item(array $t, bool $withActions = true): void
                 <span class="tx-meta">
                     <?php if (!empty($t['receipt_image'])): ?><i class="bi bi-receipt" title="Com recibo"></i> <?php endif; ?>
                     <?php if (!empty($t['recurring_id'])): ?><i class="bi bi-arrow-repeat" title="Fixo"></i> <?php endif; ?>
+                    <?php if (!empty($t['installment_total'])): ?><span class="badge-parcela" title="Parcela"><?= (int) $t['installment_number'] ?>/<?= (int) $t['installment_total'] ?></span> <?php endif; ?>
                     <?= e($t['category_name']) ?> · <?= e(substr(format_date_br($t['date']), 0, 5)) ?> · <?= e($t['user_name']) ?>
                 </span>
             </span>

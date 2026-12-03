@@ -19,7 +19,7 @@ fwrite($out, "\xEF\xBB\xBF"); // BOM: o Excel abre com acentos certos
 $put = static fn (array $row) => fputcsv($out, $row, ';', '"', '');
 // Texto que começa com = + - @ vira fórmula no Excel: protege com apóstrofo
 $txt = static fn (?string $v): string => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'" . $v : (string) $v;
-$put(['Data', 'Tipo', 'Status', 'Categoria', 'Descrição', 'Local', 'Forma de pagamento', 'Valor', 'Pessoa']);
+$put(['Data', 'Tipo', 'Status', 'Categoria', 'Descrição', 'Local', 'Forma de pagamento', 'Valor', 'Pessoa', 'Parcela']);
 foreach ($rows as $r) {
     $value = ((int) $r['amount_cents']) / 100 * ($r['type'] === 'despesa' ? -1 : 1);
     $put([
@@ -32,6 +32,7 @@ foreach ($rows as $r) {
         $txt($r['payment_method']),
         number_format($value, 2, ',', ''),
         $txt($r['user_name']),
+        $r['installment_total'] ? $r['installment_number'] . ' de ' . $r['installment_total'] : '',
     ]);
 }
 fclose($out);

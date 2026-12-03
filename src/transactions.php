@@ -253,6 +253,15 @@ function list_transactions(array $filters, ?int $limit = null): array
         // número inteiro direto no SQL: parâmetro chegaria como texto e não bateria com a conta
         $where[] = '(CAST(strftime(\'%d\', t.date) AS INTEGER) - 1) / 7 + 1 = ' . (int) $filters['week'];
     }
+    // forma de pagamento: uma das PAYMENT_METHODS, ou 'nenhuma' para os lançamentos sem forma informada
+    if (!empty($filters['payment'])) {
+        if ($filters['payment'] === 'nenhuma') {
+            $where[] = "(t.payment_method IS NULL OR t.payment_method = '')";
+        } elseif (in_array($filters['payment'], PAYMENT_METHODS, true)) {
+            $where[] = 't.payment_method = :payment';
+            $params[':payment'] = $filters['payment'];
+        }
+    }
     if (isset($filters['q']) && trim((string) $filters['q']) !== '') {
         $where[] = "(t.merchant LIKE :q ESCAPE '\\' OR t.description LIKE :q ESCAPE '\\')";
         $params[':q'] = '%' . addcslashes(trim((string) $filters['q']), '%_\\') . '%';

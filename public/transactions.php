@@ -17,8 +17,12 @@ $filters = [
     'user_id' => (int) ($_GET['user_id'] ?? 0),
     'category_id' => (int) ($_GET['category_id'] ?? 0),
     'week'    => (int) ($_GET['week'] ?? 0),
+    'payment' => (string) ($_GET['payment'] ?? ''),
     'q'       => trim((string) ($_GET['q'] ?? '')),
 ];
+if ($filters['payment'] !== 'nenhuma' && !in_array($filters['payment'], PAYMENT_METHODS, true)) {
+    $filters['payment'] = '';
+}
 $categories = categories_for_filter();
 $category = $filters['category_id'] ? find_category($filters['category_id']) : null;
 if ($filters['category_id'] && !$category) {
@@ -49,7 +53,7 @@ $weekLabel = static function (int $w, string $month): string {
     $from = ($w - 1) * 7 + 1;
     return 'Dias ' . $from . '–' . ($w === 5 ? $last : min($w * 7, $last));
 };
-$hasExtra = $filters['category_id'] || $filters['week'] || $filters['q'] !== '';
+$hasExtra = $filters['category_id'] || $filters['week'] || $filters['payment'] !== '' || $filters['q'] !== '';
 
 render_header('Lançamentos', 'lancamentos', $user);
 ?>
@@ -114,6 +118,16 @@ render_header('Lançamentos', 'lancamentos', $user);
         </select>
     </div>
     <div class="filter-field">
+        <i class="bi bi-credit-card"></i>
+        <select name="payment" class="form-select glass-input" aria-label="Forma de pagamento" data-autosubmit>
+            <option value="">Todas as formas de pagamento</option>
+            <?php foreach (PAYMENT_METHODS as $pm): ?>
+                <option value="<?= e($pm) ?>" <?= $filters['payment'] === $pm ? 'selected' : '' ?>><?= e($pm) ?></option>
+            <?php endforeach; ?>
+            <option value="nenhuma" <?= $filters['payment'] === 'nenhuma' ? 'selected' : '' ?>>Sem forma informada</option>
+        </select>
+    </div>
+    <div class="filter-field">
         <i class="bi bi-search"></i>
         <input type="search" name="q" value="<?= e($filters['q']) ?>" class="form-control glass-input"
                placeholder="Buscar descrição ou local" aria-label="Buscar">
@@ -129,6 +143,10 @@ render_header('Lançamentos', 'lancamentos', $user);
         <?php if ($filters['week']): ?>
             <a class="chip active chip-x" href="<?= e($url(['week' => 0])) ?>" title="Tirar filtro">
                 <?= e($weekLabel($filters['week'], $month)) ?> <i class="bi bi-x-lg"></i></a>
+        <?php endif; ?>
+        <?php if ($filters['payment'] !== ''): ?>
+            <a class="chip active chip-x" href="<?= e($url(['payment' => ''])) ?>" title="Tirar filtro">
+                <i class="bi bi-credit-card"></i> <?= e($filters['payment'] === 'nenhuma' ? 'Sem forma informada' : $filters['payment']) ?> <i class="bi bi-x-lg"></i></a>
         <?php endif; ?>
         <?php if ($filters['q'] !== ''): ?>
             <a class="chip active chip-x" href="<?= e($url(['q' => ''])) ?>" title="Tirar filtro">

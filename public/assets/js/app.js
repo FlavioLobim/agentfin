@@ -106,15 +106,31 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         }
     };
 
-    button.addEventListener('click', () => fileInput.click());
+    // No celular o botão principal abre a câmera; a galeria fica como opção secundária.
+    // No computador continua abrindo a escolha de arquivo.
+    const camera = document.getElementById('receipt-camera');
+    const gallery = document.getElementById('receipt-gallery');
+    const phone = window.matchMedia('(max-width: 991.98px)');
+    const label = button.querySelector('span');
+    const applyMode = () => {
+        const mobile = phone.matches && camera;
+        label.textContent = mobile ? button.dataset.labelMobile : button.dataset.labelDesktop;
+        if (gallery) gallery.hidden = !mobile;
+    };
+    applyMode();
+    phone.addEventListener?.('change', applyMode);
 
-    fileInput.addEventListener('change', async () => {
-        const file = fileInput.files[0];
-        fileInput.value = '';
+    button.addEventListener('click', () => (phone.matches && camera ? camera : fileInput).click());
+    gallery?.addEventListener('click', () => fileInput.click());
+
+    const handle = async (input) => {
+        const file = input.files[0];
+        input.value = '';
         if (!file) return;
 
         alertBox.classList.add('d-none');
         button.classList.add('d-none');
+        if (gallery) gallery.hidden = true;
         loading.classList.remove('d-none');
         form.querySelectorAll('.ai-filled').forEach((el) => el.classList.remove('ai-filled'));
 
@@ -155,9 +171,14 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         } finally {
             loading.classList.add('d-none');
             button.classList.remove('d-none');
-            button.querySelector('span').textContent = 'Trocar foto do recibo';
+            button.classList.replace('btn-camera', 'btn-glass');
+            button.dataset.labelMobile = 'Tirar outra foto do recibo';
+            button.dataset.labelDesktop = 'Trocar foto do recibo';
+            applyMode();
         }
-    });
+    };
+    fileInput.addEventListener('change', () => handle(fileInput));
+    camera?.addEventListener('change', () => handle(camera));
 })();
 
 // Ao mexer num campo destacado pela IA, o destaque some.

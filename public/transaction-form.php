@@ -101,6 +101,8 @@ render_header($title, 'lancamentos', $user);
 
     <div class="receipt-box mb-3" id="receipt-box">
         <input type="file" id="receipt-file" accept="image/*" hidden>
+        <!-- No celular, o botão principal abre direto a câmera traseira -->
+        <input type="file" id="receipt-camera" accept="image/*" capture="environment" hidden>
         <div class="receipt-preview<?= ($receiptToken || !empty($existing['receipt_image'])) ? '' : ' d-none' ?>" id="receipt-preview">
             <img id="receipt-img" alt="Recibo"
                  src="<?= $receiptToken ? '/receipt.php?pending=' . e($receiptToken) : (!empty($existing['receipt_image']) ? '/receipt.php?id=' . (int) $existing['id'] : '') ?>">
@@ -113,8 +115,14 @@ render_header($title, 'lancamentos', $user);
                 </span>
             </div>
         </div>
-        <button type="button" class="btn btn-pill btn-glass w-100" id="receipt-button">
-            <i class="bi bi-camera me-2"></i><span><?= !empty($existing['receipt_image']) ? 'Trocar foto do recibo' : 'Ler recibo pela foto' ?></span>
+        <?php $hasReceipt = !empty($existing['receipt_image']); ?>
+        <button type="button" class="btn btn-pill w-100 receipt-main <?= $hasReceipt ? 'btn-glass' : 'btn-camera' ?>" id="receipt-button"
+                data-label-mobile="<?= $hasReceipt ? 'Tirar outra foto do recibo' : 'Tirar foto do recibo' ?>"
+                data-label-desktop="<?= $hasReceipt ? 'Trocar foto do recibo' : 'Ler recibo pela foto' ?>">
+            <i class="bi bi-camera-fill me-2"></i><span><?= $hasReceipt ? 'Trocar foto do recibo' : 'Ler recibo pela foto' ?></span>
+        </button>
+        <button type="button" class="btn btn-link link-accent btn-sm receipt-gallery" id="receipt-gallery" hidden>
+            <i class="bi bi-images me-1"></i>ou escolher uma foto da galeria
         </button>
         <div class="receipt-loading d-none" id="receipt-loading" role="status">
             <span class="ring"></span>

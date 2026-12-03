@@ -33,7 +33,11 @@ $form = $existing
         'merchant'       => '',
         'description'    => '',
         'payment_method' => '',
+        'installments_on' => false,
+        'installments'    => 2,
+        'installment_mode' => 'total',
     ];
+$siblings = $existing ? installment_siblings($existing) : [];
 
 $receiptToken = '';
 
@@ -49,10 +53,24 @@ if (is_post()) {
         $receiptToken = '';
     }
 
+    $installments = null;
+    if (!$existing) {
+        [$installments, $instErrors] = validate_installments($_POST);
+        $errors += $instErrors;
+        $form['installments_on'] = !empty($_POST['installments_on']);
+        $form['installments'] = (int) ($_POST['installments'] ?? 2);
+        $form['installment_mode'] = ($_POST['installment_mode'] ?? 'total') === 'parcela' ? 'parcela' : 'total';
+    }
+
     if (!$errors) {
         $receipt = $receiptToken !== '' ? take_pending_receipt($receiptToken) : null;
-        save_transaction($data, $user['id'], $existing ? (int) $existing['id'] : null, $receipt);
-        flash('success', $existing ? 'Lançamento atualizado.' : 'Lançamento salvo.');
+        if ($installments) {
+            save_installments($data, $installments, $user['id'], $receipt);
+            flash('success', 'Compra parcelada em ' . $installments['count'] . 'x salva. As parcelas futuras ficaram como previstas.');
+        } else {
+            save_transaction($data, $user['id'], $existing ? (int) $existing['id'] : null, $receipt);
+            flash('success', $existing ? 'Lançamento atualizado.' : 'Lançamento salvo.');
+        }
         redirect('/transactions.php?month=' . substr($data['date'], 0, 7));
     }
 }
@@ -143,6 +161,56 @@ render_header($title, 'lancamentos', $user);
         </div>
     </div>
 
+    <?php if (!$existing): ?>
+    <div class="installments-box mb-3<?= $form['installments_on'] ? ' is-on' : '' ?>" id="installments-box">
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="installments_on" name="installments_on" value="1"
+                   <?= $form['installments_on'] ? 'checked' : '' ?>>
+            <label class="form-check-label" for="installments_on">Compra parcelada</label>
+        </div>
+        <div class="installments-fields mt-3">
+            <div class="row g-3">
+                <div class="col-5">
+                    <label for="installments" class="form-label">Parcelas</label>
+                    <select class="form-select glass-input<?= $invalid('installments') ?>" id="installments" name="installments">
+                        <?php for ($n = 2; $n <= INSTALLMENTS_MAX; $n++): ?>
+                            <option value="<?= $n ?>" <?= (int) $form['installments'] === $n ? 'selected' : '' ?>><?= $n ?>x</option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="col-7">
+                    <label class="form-label">Valor digitado</label>
+                    <div class="segmented segmented-sm" role="radiogroup" aria-label="O valor digitado é o total ou de cada parcela">
+                        <input type="radio" class="btn-check" name="installment_mode" id="mode-total" value="total" <?= $form['installment_mode'] === 'total' ? 'checked' : '' ?>>
+                        <label class="segmented-option" for="mode-total">Total</label>
+                        <input type="radio" class="btn-check" name="installment_mode" id="mode-parcela" value="parcela" <?= $form['installment_mode'] === 'parcela' ? 'checked' : '' ?>>
+                        <label class="segmented-option" for="mode-parcela">Parcela</label>
+                    </div>
+                </div>
+            </div>
+            <?= $fieldError('installments') ?>
+            <p class="installments-preview text-soft small mt-2 mb-0" id="installments-preview" aria-live="polite"></p>
+            <p class="text-soft xsmall mt-1 mb-0">A data acima é a da 1ª parcela. As próximas caem no mesmo dia dos meses seguintes e ficam como previstas.</p>
+        </div>
+    </div>
+    <?php elseif ($siblings): ?>
+    <div class="installments-box is-info mb-3">
+        <i class="bi bi-layers me-1 text-accent"></i>
+        Parcela <strong><?= (int) $existing['installment_number'] ?> de <?= (int) $existing['installment_total'] ?></strong>.
+        <span class="text-soft">Alterar aqui muda só esta parcela.</span>
+        <div class="installment-chips mt-2">
+            <?php foreach ($siblings as $sb): ?>
+                <a href="/transaction-form.php?id=<?= (int) $sb['id'] ?>"
+                   class="chip<?= (int) $sb['id'] === (int) $existing['id'] ? ' active' : '' ?>"
+                   title="<?= e(format_date_br($sb['date'])) ?> · <?= e(money((int) $sb['amount_cents'])) ?>">
+                    <?= (int) $sb['installment_number'] ?>ª <span class="opacity-75"><?= e(substr(format_date_br($sb['date']), 3)) ?></span>
+                    <?php if ($sb['status'] === 'pago'): ?><i class="bi bi-check2"></i><?php endif; ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <div class="mb-3">
         <label for="category_id" class="form-label">Categoria</label>
         <select class="form-select glass-input<?= $invalid('category_id') ?>" id="category_id" name="category_id" required>
@@ -186,19 +254,33 @@ render_header($title, 'lancamentos', $user);
 </form>
 
 <?php if ($existing): ?>
-    <p class="text-soft small text-center mt-3 mb-2">
+    <p class="text-soft small text-center mt-3 mb-2 form-narrow">
         Registrado por <?= e($existing['user_name']) ?>
         em <?= e(format_date_br($existing['created_at'])) ?>
     </p>
-    <form method="post" action="/transaction-action.php" data-confirm="Excluir este lançamento?">
+    <form method="post" action="/transaction-action.php" class="form-narrow" data-confirm="<?= $siblings ? 'Excluir só esta parcela?' : 'Excluir este lançamento?' ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="delete">
         <input type="hidden" name="id" value="<?= (int) $existing['id'] ?>">
         <input type="hidden" name="back" value="/transactions.php?month=<?= e(substr($existing['date'], 0, 7)) ?>">
         <button type="submit" class="btn btn-pill btn-outline-danger w-100">
-            <i class="bi bi-trash3 me-1"></i> Excluir
+            <i class="bi bi-trash3 me-1"></i> <?= $siblings ? 'Excluir só esta parcela' : 'Excluir' ?>
         </button>
     </form>
+    <?php
+    $rest = $siblings ? count(array_filter($siblings, static fn ($sb) => (int) $sb['installment_number'] >= (int) $existing['installment_number'])) : 0;
+    if ($rest > 1): ?>
+        <form method="post" action="/transaction-action.php" class="form-narrow mt-2"
+              data-confirm="Excluir esta parcela e as <?= $rest - 1 ?> seguinte<?= $rest - 1 > 1 ? 's' : '' ?>?">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="delete_rest">
+            <input type="hidden" name="id" value="<?= (int) $existing['id'] ?>">
+            <input type="hidden" name="back" value="/transactions.php?month=<?= e(substr($existing['date'], 0, 7)) ?>">
+            <button type="submit" class="btn btn-pill btn-outline-danger w-100">
+                <i class="bi bi-layers me-1"></i> Excluir esta e as próximas (<?= $rest ?> parcelas)
+            </button>
+        </form>
+    <?php endif; ?>
 <?php endif; ?>
 <?php
 render_footer('lancamentos', false);

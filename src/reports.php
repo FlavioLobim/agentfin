@@ -148,7 +148,7 @@ function report_transactions(string $from, string $to, array $opts): array
     [$where, $params] = report_where($from, $to, $opts);
     $stmt = db()->prepare(
         "SELECT t.date, t.type, t.status, c.name AS category, t.description, t.merchant, t.payment_method,
-                t.amount_cents, u.name AS user_name
+                t.amount_cents, u.name AS user_name, t.installment_number, t.installment_total
            FROM transactions t
            JOIN categories c ON c.id = t.category_id
            JOIN users u ON u.id = t.user_id

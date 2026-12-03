@@ -730,7 +730,7 @@ a.segmented-option { text-decoration: none; display: block; }
     .chart-history { height: 260px; }
 
     /* Lançamentos: filtros lado a lado */
-    .filter-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .filter-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
     /* Relatórios no computador */
     .report-filters { flex-direction: row; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; }

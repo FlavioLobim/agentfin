@@ -201,3 +201,8 @@ if ('serviceWorker' in navigator) {
     });
     window.addEventListener('appinstalled', () => { card.hidden = true; });
 })();
+
+// Filtros que se aplicam sozinhos ao escolher uma opção
+document.querySelectorAll('[data-autosubmit]').forEach((el) => {
+    el.addEventListener('change', () => el.form && el.form.submit());
+});

@@ -41,7 +41,7 @@ function expenses_by_category(string $month, int $userId): array
 {
     [$where, $params] = dashboard_where($month, $userId);
     $stmt = db()->prepare(
-        "SELECT c.name, c.icon, SUM(t.amount_cents) AS total
+        "SELECT c.id, c.name, c.icon, SUM(t.amount_cents) AS total
            FROM transactions t JOIN categories c ON c.id = t.category_id
           WHERE t.type = 'despesa' AND {$where}
           GROUP BY c.id

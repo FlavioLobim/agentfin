@@ -21,12 +21,14 @@ function side_nav_items(array $user): array
         'inicio'      => ['label' => 'Início',      'icon' => 'bi-house-door',   'href' => '/dashboard.php'],
         'lancamentos' => ['label' => 'Lançamentos', 'icon' => 'bi-list-ul',      'href' => '/transactions.php'],
         'fixos'       => ['label' => 'Fixos',       'icon' => 'bi-arrow-repeat', 'href' => '/recurring.php'],
+        'relatorios'  => ['label' => 'Relatórios',  'icon' => 'bi-bar-chart-line', 'href' => '/relatorios.php'],
     ];
-    $account = ['senha' => ['label' => 'Trocar senha', 'icon' => 'bi-key', 'href' => '/senha.php']];
+    $setup = ['categorias' => ['label' => 'Categorias', 'icon' => 'bi-tags', 'href' => '/categorias.php']];
     if ($user['role'] === 'admin') {
-        $account = ['usuarios' => ['label' => 'Usuários', 'icon' => 'bi-people', 'href' => '/usuarios.php']] + $account;
+        $setup['usuarios'] = ['label' => 'Usuários', 'icon' => 'bi-people', 'href' => '/usuarios.php'];
     }
-    return ['Menu' => $items, 'Conta' => $account];
+    $account = ['senha' => ['label' => 'Trocar senha', 'icon' => 'bi-key', 'href' => '/senha.php']];
+    return ['Menu' => $items, 'Cadastros' => $setup, 'Conta' => $account];
 }
 
 function render_head(string $title): void
@@ -125,7 +127,7 @@ function render_footer(string $active, bool $showFab = true, array $scripts = []
 </a>
 <?php endif; ?>
 
-<?php $bottomActive = in_array($active, ['senha', 'usuarios'], true) ? 'mais' : $active; ?>
+<?php $bottomActive = in_array($active, ['senha', 'usuarios', 'categorias', 'relatorios'], true) ? 'mais' : $active; ?>
 <nav class="bottom-nav" aria-label="Navegação principal">
     <?php foreach (nav_items() as $key => $item): ?>
         <a href="<?= e($item['href']) ?>"

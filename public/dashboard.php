@@ -34,7 +34,10 @@ $monthTitle = mb_convert_case(mb_substr(month_label($month), 0, 1), MB_CASE_UPPE
 
 // Dados dos gráficos (valores em reais)
 $chartData = [
+    'month'  => $month,
+    'userId' => $userId,
     'categories' => [
+        'ids'    => array_column($byCat, 'id'),
         'labels' => array_column($byCat, 'name'),
         'values' => array_map(static fn ($r) => round($r['total'] / 100, 2), $byCat),
     ],
@@ -51,6 +54,7 @@ $chartData = [
         'showPrevisto' => $month >= $currentMonth || $daily['pago'] !== $daily['previsto'],
     ],
     'history' => [
+        'months'   => array_column($history, 'month'),
         'labels'   => array_column($history, 'label'),
         'receitas' => array_map(static fn ($h) => round($h['receitas'] / 100, 2), $history),
         'despesas' => array_map(static fn ($h) => round($h['despesas'] / 100, 2), $history),
@@ -139,9 +143,10 @@ render_header('Início', 'inicio', $user, true);
             <h2 class="h6 mb-1">Saldo ao longo do mês</h2>
             <p class="text-soft xsmall mb-2">Receitas menos despesas, somando dia a dia</p>
         </div>
-        <div class="chart-legend">
-            <?php if ($chartData['daily']['showPago']): ?><span><i class="swatch swatch-line"></i>Já pago</span><?php endif; ?>
-            <?php if ($chartData['daily']['showPrevisto']): ?><span><i class="swatch swatch-dashed"></i>Com previstos</span><?php endif; ?>
+        <div class="chart-legend" data-legend-for="chart-daily">
+            <?php $series = 0; ?>
+            <?php if ($chartData['daily']['showPago']): ?><button type="button" data-series="<?= $series++ ?>"><i class="swatch swatch-line"></i>Já pago</button><?php endif; ?>
+            <?php if ($chartData['daily']['showPrevisto']): ?><button type="button" data-series="<?= $series++ ?>"><i class="swatch swatch-dashed"></i>Com previstos</button><?php endif; ?>
         </div>
     </div>
     <div class="chart-box chart-daily">
@@ -181,7 +186,7 @@ render_header('Início', 'inicio', $user, true);
 <?php if ($byCat): ?>
 <section class="glass-card chart-card mb-3 area-cat">
     <h2 class="h6 mb-1">Gastos por categoria</h2>
-    <p class="text-soft xsmall mb-2">Inclui contas previstas do mês</p>
+    <p class="text-soft xsmall mb-2">Inclui contas previstas do mês · clique numa barra para ver os lançamentos</p>
     <div class="chart-box" style="height: <?= max(140, count($byCat) * 34 + 30) ?>px">
         <canvas id="chart-categories" role="img" aria-label="Gastos por categoria"></canvas>
     </div>
@@ -197,7 +202,7 @@ render_header('Início', 'inicio', $user, true);
 
 <section class="glass-card chart-card mb-3 area-weeks">
     <h2 class="h6 mb-1">Gastos por semana</h2>
-    <p class="text-soft xsmall mb-2">Dias do mês</p>
+    <p class="text-soft xsmall mb-2">Dias do mês · clique para ver os lançamentos da semana</p>
     <div class="chart-box chart-weeks">
         <canvas id="chart-weeks" role="img" aria-label="Gastos por semana do mês"></canvas>
     </div>
@@ -215,10 +220,10 @@ render_header('Início', 'inicio', $user, true);
 <?php if (array_sum(array_column($history, 'receitas')) + array_sum(array_column($history, 'despesas')) > 0): ?>
 <section class="glass-card chart-card mb-4 area-history">
     <h2 class="h6 mb-1">Receitas × despesas</h2>
-    <p class="text-soft xsmall mb-2">Últimos 6 meses</p>
-    <div class="chart-legend mb-2">
-        <span><i class="swatch swatch-income"></i>Receitas</span>
-        <span><i class="swatch swatch-expense"></i>Despesas</span>
+    <p class="text-soft xsmall mb-2">Últimos 6 meses · clique num mês para abrir o Início dele</p>
+    <div class="chart-legend mb-2" data-legend-for="chart-history">
+        <button type="button" data-series="0"><i class="swatch swatch-income"></i>Receitas</button>
+        <button type="button" data-series="1"><i class="swatch swatch-expense"></i>Despesas</button>
     </div>
     <div class="chart-box chart-history">
         <canvas id="chart-history" role="img" aria-label="Receitas e despesas nos últimos 6 meses"></canvas>
@@ -258,4 +263,4 @@ render_header('Início', 'inicio', $user, true);
 
 <script type="application/json" id="chart-data"><?= json_encode($chartData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php
-render_footer('inicio', true, ['/assets/vendor/chartjs/chart.umd.js', '/assets/js/charts.js']);
+render_footer('inicio', true, ['/assets/vendor/chartjs/chart.umd.js', '/assets/js/charts-common.js', '/assets/js/charts.js']);

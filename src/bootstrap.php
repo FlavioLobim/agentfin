@@ -12,6 +12,8 @@ require __DIR__ . '/receipts.php';
 require __DIR__ . '/recurring.php';
 require __DIR__ . '/dashboard.php';
 require __DIR__ . '/users.php';
+require __DIR__ . '/categories.php';
+require __DIR__ . '/reports.php';
 require __DIR__ . '/views/layout.php';
 
 if (PHP_SAPI !== 'cli') {

@@ -244,6 +244,19 @@ function list_transactions(array $filters, ?int $limit = null): array
         $where[] = 't.user_id = :user_id';
         $params[':user_id'] = (int) $filters['user_id'];
     }
+    if (!empty($filters['category_id'])) {
+        $where[] = 't.category_id = :category_id';
+        $params[':category_id'] = (int) $filters['category_id'];
+    }
+    // semana do mês, como no gráfico do Início: 1 = dias 1–7 ... 5 = 29 ao fim
+    if (!empty($filters['week']) && (int) $filters['week'] >= 1 && (int) $filters['week'] <= 5) {
+        // número inteiro direto no SQL: parâmetro chegaria como texto e não bateria com a conta
+        $where[] = '(CAST(strftime(\'%d\', t.date) AS INTEGER) - 1) / 7 + 1 = ' . (int) $filters['week'];
+    }
+    if (isset($filters['q']) && trim((string) $filters['q']) !== '') {
+        $where[] = "(t.merchant LIKE :q ESCAPE '\\' OR t.description LIKE :q ESCAPE '\\')";
+        $params[':q'] = '%' . addcslashes(trim((string) $filters['q']), '%_\\') . '%';
+    }
 
     $sql = 'SELECT t.*, c.name AS category_name, c.icon AS category_icon, u.name AS user_name
               FROM transactions t

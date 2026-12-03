@@ -20,6 +20,22 @@ render_header('Mais', 'mais', $user);
 </section>
 
 <nav class="glass-card tx-list mb-3">
+    <a class="tx-item tx-main" href="/relatorios.php">
+        <span class="tx-icon is-income"><i class="bi bi-bar-chart-line"></i></span>
+        <span class="tx-text">
+            <span class="tx-title">Relatórios</span>
+            <span class="tx-meta">Mês a mês, por categoria, maiores gastos, planilha</span>
+        </span>
+        <i class="bi bi-chevron-right text-soft"></i>
+    </a>
+    <a class="tx-item tx-main" href="/categorias.php">
+        <span class="tx-icon is-income"><i class="bi bi-tags"></i></span>
+        <span class="tx-text">
+            <span class="tx-title">Categorias</span>
+            <span class="tx-meta">Criar, renomear e trocar ícones</span>
+        </span>
+        <i class="bi bi-chevron-right text-soft"></i>
+    </a>
     <a class="tx-item tx-main" href="/senha.php">
         <span class="tx-icon is-income"><i class="bi bi-key"></i></span>
         <span class="tx-text"><span class="tx-title">Trocar senha</span></span>

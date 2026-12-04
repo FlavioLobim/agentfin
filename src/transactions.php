@@ -80,10 +80,21 @@ function active_users(): array
     return db()->query('SELECT id, name FROM users WHERE active = 1 ORDER BY id')->fetchAll();
 }
 
+function is_active_user(int $id): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM users WHERE id = ? AND active = 1');
+    $stmt->execute([$id]);
+    return (bool) $stmt->fetchColumn();
+}
+
 function find_transaction(int $id): ?array
 {
     $stmt = db()->prepare(
-        'SELECT t.*, u.name AS user_name FROM transactions t JOIN users u ON u.id = t.user_id WHERE t.id = ?'
+        'SELECT t.*, u.name AS user_name, cb.name AS created_by_name
+           FROM transactions t
+           JOIN users u ON u.id = t.user_id
+           LEFT JOIN users cb ON cb.id = t.created_by
+          WHERE t.id = ?'
     );
     $stmt->execute([$id]);
     return $stmt->fetch() ?: null;
@@ -105,10 +116,14 @@ function validate_transaction(array $input): array
         'merchant'       => trim((string) ($input['merchant'] ?? '')),
         'description'    => trim((string) ($input['description'] ?? '')),
         'payment_method' => trim((string) ($input['payment_method'] ?? '')),
+        'owner_id'       => (int) ($input['owner_id'] ?? 0), // 0 = quem está lançando
     ];
 
     if (!isset(TRANSACTION_TYPES[$data['type']])) {
         $errors['type'] = 'Escolha despesa ou receita.';
+    }
+    if ($data['owner_id'] !== 0 && !is_active_user($data['owner_id'])) {
+        $errors['owner_id'] = 'Escolha uma pessoa da casa.';
     }
     if ($data['amount_cents'] === null || $data['amount_cents'] <= 0) {
         $errors['amount'] = 'Informe um valor maior que zero.';
@@ -144,12 +159,15 @@ function validate_transaction(array $input): array
 }
 
 /**
+ * $userId é quem está lançando. O lançamento fica de $data['owner_id'] (de quem é);
+ * se não foi escolhido, fica de quem está lançando.
  * @param array{file:string, raw:?string}|null $receipt recibo analisado a ligar ao lançamento
  */
 function save_transaction(array $data, int $userId, ?int $id = null, ?array $receipt = null): int
 {
     $paidAt = $data['status'] === 'pago' ? date('Y-m-d H:i:s') : null;
     $fields = [
+        ':user_id'        => !empty($data['owner_id']) ? (int) $data['owner_id'] : $userId,
         ':type'           => $data['type'],
         ':amount_cents'   => $data['amount_cents'],
         ':date'           => $data['date'],
@@ -163,14 +181,14 @@ function save_transaction(array $data, int $userId, ?int $id = null, ?array $rec
     if ($id === null) {
         $stmt = db()->prepare(
             'INSERT INTO transactions
-                (user_id, type, amount_cents, date, category_id, status, paid_at, merchant, description, payment_method,
-                 source, receipt_image, ai_raw_json)
+                (user_id, created_by, type, amount_cents, date, category_id, status, paid_at, merchant, description,
+                 payment_method, source, receipt_image, ai_raw_json)
              VALUES
-                (:user_id, :type, :amount_cents, :date, :category_id, :status, :paid_at, :merchant, :description, :payment_method,
-                 :source, :receipt_image, :ai_raw_json)'
+                (:user_id, :created_by, :type, :amount_cents, :date, :category_id, :status, :paid_at, :merchant, :description,
+                 :payment_method, :source, :receipt_image, :ai_raw_json)'
         );
         $stmt->execute($fields + [
-            ':user_id'       => $userId,
+            ':created_by'    => $userId,
             ':paid_at'       => $paidAt,
             ':source'        => $receipt ? 'recibo' : 'manual',
             ':receipt_image' => $receipt['file'] ?? null,
@@ -192,7 +210,7 @@ function save_transaction(array $data, int $userId, ?int $id = null, ?array $rec
     // Na edição, mantém o paid_at original se continuar pago
     $stmt = db()->prepare(
         "UPDATE transactions SET
-            type = :type, amount_cents = :amount_cents, date = :date, category_id = :category_id,
+            user_id = :user_id, type = :type, amount_cents = :amount_cents, date = :date, category_id = :category_id,
             status = :status,
             paid_at = CASE WHEN :status = 'pago' THEN COALESCE(paid_at, :paid_at) ELSE NULL END,
             merchant = :merchant, description = :description, payment_method = :payment_method,
@@ -379,6 +397,25 @@ function list_transactions(array $filters, ?int $limit = null): array
     $stmt = db()->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchAll();
+}
+
+/**
+ * Campo "De quem é" dos formulários. Em branco = fica de quem está lançando.
+ */
+function render_owner_select(int $selected, string $loggedName, ?string $error = null): void
+{
+    ?>
+    <div class="mb-3">
+        <label for="owner_id" class="form-label">De quem é</label>
+        <select class="form-select glass-input<?= $error ? ' is-invalid' : '' ?>" id="owner_id" name="owner_id">
+            <option value="">— (fica com você, <?= e($loggedName) ?>)</option>
+            <?php foreach (active_users() as $u): ?>
+                <option value="<?= (int) $u['id'] ?>" <?= (int) $u['id'] === $selected ? 'selected' : '' ?>><?= e($u['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?php if ($error): ?><div class="invalid-feedback d-block"><?= e($error) ?></div><?php endif; ?>
+    </div>
+    <?php
 }
 
 /** Bloco HTML de um lançamento na lista. */

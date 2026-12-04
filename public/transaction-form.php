@@ -23,6 +23,7 @@ $form = $existing
         'merchant'       => (string) $existing['merchant'],
         'description'    => (string) $existing['description'],
         'payment_method' => (string) $existing['payment_method'],
+        'owner_id'       => (int) $existing['user_id'],
     ]
     : [
         'type'           => ($_GET['type'] ?? '') === 'receita' ? 'receita' : 'despesa',
@@ -33,6 +34,7 @@ $form = $existing
         'merchant'       => '',
         'description'    => '',
         'payment_method' => '',
+        'owner_id'       => 0,
         'installments_on' => false,
         'installments'    => 2,
         'installment_mode' => 'total',
@@ -46,6 +48,7 @@ if (is_post()) {
     [$data, $errors] = validate_transaction($_POST);
     $form = array_merge($form, array_intersect_key($_POST, $form));
     $form['category_id'] = (int) ($form['category_id'] ?? 0);
+    $form['owner_id'] = (int) ($form['owner_id'] ?? 0);
 
     // Recibo lido nesta tela (só vale se passou pela análise nesta sessão)
     $receiptToken = (string) ($_POST['receipt_token'] ?? '');
@@ -219,6 +222,8 @@ render_header($title, 'lancamentos', $user);
     </div>
     <?php endif; ?>
 
+    <?php render_owner_select((int) $form['owner_id'], (string) $user['name'], $errors['owner_id'] ?? null); ?>
+
     <div class="mb-3">
         <label for="category_id" class="form-label">Categoria</label>
         <select class="form-select glass-input<?= $invalid('category_id') ?>" id="category_id" name="category_id" required>
@@ -263,7 +268,11 @@ render_header($title, 'lancamentos', $user);
 
 <?php if ($existing): ?>
     <p class="text-soft small text-center mt-3 mb-2 form-narrow">
-        Registrado por <?= e($existing['user_name']) ?>
+        <?php if ($existing['created_by_name']): ?>
+            Registrado por <?= e($existing['created_by_name']) ?>
+        <?php else: ?>
+            Gerado automaticamente<?= $existing['source'] === 'recorrente' ? ' pelo fixo' : '' ?>
+        <?php endif; ?>
         em <?= e(format_date_br($existing['created_at'])) ?>
     </p>
     <form method="post" action="/transaction-action.php" class="form-narrow" data-confirm="<?= $siblings ? 'Excluir só esta parcela?' : 'Excluir este lançamento?' ?>">

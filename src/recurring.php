@@ -36,7 +36,12 @@ function validate_recurring(array $input): array
         'day_of_month'   => (int) ($input['day_of_month'] ?? 0),
         'start_month'    => (string) ($input['start_month'] ?? ''),
         'end_month'      => trim((string) ($input['end_month'] ?? '')),
+        'owner_id'       => (int) ($input['owner_id'] ?? 0), // 0 = quem está lançando
     ];
+
+    if ($data['owner_id'] !== 0 && !is_active_user($data['owner_id'])) {
+        $errors['owner_id'] = 'Escolha uma pessoa da casa.';
+    }
 
     if (!isset(TRANSACTION_TYPES[$data['type']])) {
         $errors['type'] = 'Escolha despesa ou receita.';
@@ -93,6 +98,7 @@ function save_recurring(array $data, int $userId, ?int $id = null): int
         ':day_of_month'   => $data['day_of_month'],
         ':start_month'    => $data['start_month'],
         ':end_month'      => $data['end_month'] !== '' ? $data['end_month'] : null,
+        ':user_id'        => !empty($data['owner_id']) ? (int) $data['owner_id'] : $userId,
     ];
 
     if ($id === null) {
@@ -101,11 +107,11 @@ function save_recurring(array $data, int $userId, ?int $id = null): int
                                     day_of_month, start_month, end_month)
              VALUES (:user_id, :type, :amount_cents, :category_id, :description, :merchant, :payment_method,
                      :day_of_month, :start_month, :end_month)'
-        )->execute($fields + [':user_id' => $userId]);
+        )->execute($fields);
         $id = (int) db()->lastInsertId();
     } else {
         db()->prepare(
-            "UPDATE recurring SET type = :type, amount_cents = :amount_cents, category_id = :category_id,
+            "UPDATE recurring SET user_id = :user_id, type = :type, amount_cents = :amount_cents, category_id = :category_id,
                     description = :description, merchant = :merchant, payment_method = :payment_method,
                     day_of_month = :day_of_month, start_month = :start_month, end_month = :end_month,
                     updated_at = datetime('now')
@@ -115,11 +121,12 @@ function save_recurring(array $data, int $userId, ?int $id = null): int
         // O lançamento deste mês que ainda está "previsto" acompanha a alteração
         $month = date('Y-m');
         db()->prepare(
-            "UPDATE transactions SET type = :type, amount_cents = :amount_cents, category_id = :category_id,
+            "UPDATE transactions SET user_id = :user_id, type = :type, amount_cents = :amount_cents, category_id = :category_id,
                     description = :description, merchant = :merchant, payment_method = :payment_method,
                     date = :date, updated_at = datetime('now')
               WHERE recurring_id = :id AND recurring_month = :month AND status = 'previsto'"
         )->execute([
+            ':user_id'        => $fields[':user_id'],
             ':type'           => $fields[':type'],
             ':amount_cents'   => $fields[':amount_cents'],
             ':category_id'    => $fields[':category_id'],

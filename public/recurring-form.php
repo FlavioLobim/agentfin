@@ -24,6 +24,7 @@ $form = $existing
         'day_of_month'   => (int) $existing['day_of_month'],
         'start_month'    => $existing['start_month'],
         'end_month'      => (string) $existing['end_month'],
+        'owner_id'       => (int) $existing['user_id'],
     ]
     : [
         'type'           => ($_GET['type'] ?? '') === 'receita' ? 'receita' : 'despesa',
@@ -35,6 +36,7 @@ $form = $existing
         'day_of_month'   => (int) date('j'),
         'start_month'    => date('Y-m'),
         'end_month'      => '',
+        'owner_id'       => 0,
     ];
 
 if (is_post()) {
@@ -43,6 +45,7 @@ if (is_post()) {
     $form = array_merge($form, array_intersect_key($_POST, $form));
     $form['category_id'] = (int) $form['category_id'];
     $form['day_of_month'] = (int) $form['day_of_month'];
+    $form['owner_id'] = (int) ($form['owner_id'] ?? 0);
 
     if (!$errors) {
         save_recurring($data, $user['id'], $existing ? (int) $existing['id'] : null);
@@ -107,6 +110,8 @@ render_header($title, 'fixos', $user);
         </div>
     </div>
     <p class="text-soft small mt-n2 mb-3">Valor que muda todo mês (ex.: luz)? Coloque uma média e ajuste no lançamento do mês.</p>
+
+    <?php render_owner_select((int) $form['owner_id'], (string) $user['name'], $errors['owner_id'] ?? null); ?>
 
     <div class="mb-3">
         <label for="category_id" class="form-label">Categoria</label>

@@ -52,7 +52,7 @@ render_header('Fixos', 'fixos', $user);
                     <span class="tx-text">
                         <span class="tx-title"><?= e($r['description']) ?></span>
                         <span class="tx-meta">
-                            Todo dia <?= (int) $r['day_of_month'] ?> · <?= e($r['category_name']) ?>
+                            Todo dia <?= (int) $r['day_of_month'] ?> · <?= e($r['category_name']) ?> · <?= e($r['user_name']) ?>
                             <?= $active ? '' : ' · pausado' ?>
                             <?= $r['end_month'] ? ' · até ' . e(substr($r['end_month'], 5, 2) . '/' . substr($r['end_month'], 0, 4)) : '' ?>
                         </span>
